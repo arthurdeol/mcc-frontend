@@ -73,16 +73,23 @@ export default function Praise() {
         setPraiseKeyChord(keyWithouScale.replace(/m$/, ""));
       }
 
-      if (louvorData) {
-        setActiveTab(file, louvorData);
-      } else {
+      if (!louvorData) {
         console.log("Praise not found");
       }
       setLoading(false);
     }
     fetchData();
+    // Baixa o louvor só quando muda o louvor (id). Trocar de aba (file) não baixa de novo.
     // eslint-disable-next-line
-  }, [file, id]);
+  }, [id]);
+
+  // Troca de aba (letra/cifra/partitura...) usando o louvor que já está carregado.
+  useEffect(() => {
+    if (louvor) {
+      setActiveTab(file, louvor);
+    }
+    // eslint-disable-next-line
+  }, [file, louvor]);
 
   const NOTES = [
     "C",
