@@ -174,10 +174,10 @@ const PraisesList = () => {
         console.error("Erro ao buscar louvores:", err);
         setDisplayError(true);
       });
-
-    // Persistir servicePraises
-    localStorage.setItem("servicePraisesList", JSON.stringify(servicePraises));
-  }, [servicePraises]);
+    // Carrega a lista só uma vez ao abrir a página. Selecionar/remover louvores (❤️)
+    // não precisa baixar a lista de novo; servicePraises é salvo no efeito acima.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const savedPraiseId = localStorage.getItem("praiseIdClicked");
