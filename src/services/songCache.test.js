@@ -35,3 +35,44 @@ describe("songsToRemove (device song cache size limit)", () => {
     expect(songsToRemove(saved, new Set(["a", "b"]), 100 * MB)).toEqual([]);
   });
 });
+
+describe("filesOf (files downloaded on their own)", () => {
+  const { filesOf } = require("./songCache");
+
+  test("lists the files of every tab that come without content", () => {
+    const song = {
+      chordsPdf: [{ songBookMapFilesId: "c1", document: null }],
+      lyricsPdf: [],
+      sheetMusicPdf: [{ songBookMapFilesId: "s1", document: null }],
+      gesturesFile: [{ songBookMapFilesId: "g1" }],
+      audioFile: null,
+    };
+    expect(filesOf(song).map((f) => f.songBookMapFilesId)).toEqual(["c1", "s1", "g1"]);
+  });
+
+  test("files that came inside the song (older version) are not downloaded", () => {
+    const song = { chordsPdf: [{ songBookMapFilesId: "c1", document: { file: "x" } }] };
+    expect(filesOf(song)).toEqual([]);
+  });
+});
+
+describe("getSongFile", () => {
+  const { getSongFile } = require("./songCache");
+
+  test("not saved on the device: downloads the file from the API", async () => {
+    const blob = new Blob(["<svg/>"], { type: "image/svg+xml" });
+    const urls = [];
+    global.fetch = async (url) => {
+      urls.push(url);
+      return { ok: true, status: 200, blob: async () => blob };
+    };
+
+    await expect(getSongFile("song-1", { songBookMapFilesId: "file-9" })).resolves.toBe(blob);
+    expect(urls).toEqual(["https://mccapi.up.railway.app/SongBookMapFiles/file-9/Content"]);
+  });
+
+  test("API error: rejects (the page shows the error message)", async () => {
+    global.fetch = async () => ({ ok: false, status: 404 });
+    await expect(getSongFile("song-1", { songBookMapFilesId: "x" })).rejects.toThrow();
+  });
+});

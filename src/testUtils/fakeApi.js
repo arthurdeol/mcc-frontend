@@ -61,7 +61,7 @@ export function installFakeFetch() {
     let body;
     if (path === "/SongBookMap") body = songs;
     else if (path === "/SongBookMap/Summary") body = songs.map(summaryOf);
-    else if (/^\/SongBookMap\/[^/]+\/Get$/.test(path)) body = songDetail(path.split("/")[2]);
+    else if (/^\/SongBookMap\/[^/]+\/(Get|Details)$/.test(path)) body = songDetail(path.split("/")[2]);
     else return { ok: false, status: 404, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(body)) };
   });

@@ -5,8 +5,9 @@
 
 const DB_NAME = "mcc";
 // 1: "cache" (song list). 2: + "songs" and "songMeta" (songs opened or in the service list).
-const DB_VERSION = 2;
-export const STORES = ["cache", "songs", "songMeta"];
+// 3: + "songFiles" (sheet music, gestures... of those songs, downloaded on demand).
+const DB_VERSION = 3;
+export const STORES = ["cache", "songs", "songMeta", "songFiles"];
 
 // A broken IndexedDB can hang instead of failing; never make the page wait on it.
 const TIMEOUT_MS = 1500;

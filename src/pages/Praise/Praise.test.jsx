@@ -3,7 +3,7 @@ import { MemoryRouter, Routes, Route, useNavigate } from "react-router-dom";
 import Praise from ".";
 import { installFakeFetch, callsTo } from "../../testUtils/fakeApi";
 
-const DETAIL = /^\/SongBookMap\/[^/]+\/Get$/;
+const DETAIL = /^\/SongBookMap\/[^/]+\/Details$/;
 
 let goTo;
 function NavigationProbe() {
