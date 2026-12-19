@@ -1,6 +1,6 @@
 import { ContainerPraisesList } from "./styles";
 import Header from "../../components/Header";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Stack from "@mui/material/Stack";
 import CircularProgress from "@mui/material/CircularProgress";
 import MainFilter from "../../components/MainFilter";
@@ -8,6 +8,7 @@ import PraiseNotFound from "../../components/PraiseNotFound";
 import ErrorDisplay from "../../components/ErrorDisplay";
 import PraiseCard from "../../components/PraiseCard";
 import { IoArrowUp, IoArrowDown } from "react-icons/io5";
+import { loadSongList, saveSongList } from "../../services/songListCache";
 
 const PraisesList = () => {
   const [showUpButton, setShowUpButton] = useState(false);
@@ -18,6 +19,8 @@ const PraisesList = () => {
   const [louvores, setLouvores] = useState([]);
   const [filteredLouvores, setFilteredLouvores] = useState([]);
   const [complexFilterApplied, setComplexFilterApplied] = useState(false);
+  // Vira true quando a pessoa digita na busca ou usa os filtros.
+  const userFilteredRef = useRef(false);
 
   const [servicePraises, setServicePraises] = useState(() => {
     const praisesSelected = localStorage.getItem("servicePraisesList");
@@ -53,6 +56,15 @@ const PraisesList = () => {
     return ax.length - bx.length;
   }
 
+  // Louvores ativos, ordenados pelo número em inglês (cópia; não altera a lista recebida).
+  function activeAndSorted(songs) {
+    return songs
+      .filter((song) => song.active)
+      .sort((a, b) =>
+        naturalCompare(a.englishSongBookNumber, b.englishSongBookNumber)
+      );
+  }
+
   useEffect(() => {
     localStorage.setItem("servicePraisesList", JSON.stringify(servicePraises));
   }, [servicePraises]);
@@ -61,119 +73,150 @@ const PraisesList = () => {
     localStorage.setItem("home", "praisesHome");
     localStorage.setItem("sentServiceListId", "");
 
+    // Mostra a lista na tela: ordena e reaplica os filtros salvos.
+    function showSongs(rawData) {
+      // Considera apenas os louvores ativos (filter cria uma cópia: a lista
+      // original fica intacta para comparar com o cache)
+      const data = activeAndSorted(rawData);
+      setLouvores(data);
+
+      let restored = false;
+
+      // Função para aplicar filtros salvos (video, cias e temas)
+      function applyFilters(savedActive) {
+        const formValue = {
+          containsInCiasSongBook: savedActive.includes("Cias Songbook"),
+          containsVideo: savedActive.includes("Video"),
+        };
+        // todos os demais filtros são considerados temas
+        const themesApplied = savedActive.filter(
+          (f) => f !== "Cias Songbook" && f !== "Video"
+        );
+
+        let order1 = [];
+        let order2 = [];
+
+        for (let i = 0; i < data.length; i++) {
+          let match = true;
+
+          if (
+            !formValue.containsInCiasSongBook &&
+            data[i].containsInCiasSongBook
+          ) {
+            match = false;
+          }
+          if (
+            formValue.containsInCiasSongBook &&
+            !data[i].containsInCiasSongBook
+          ) {
+            match = false;
+          }
+          if (formValue.containsVideo && !data[i].linkYoutube) match = false;
+
+          if (
+            themesApplied.length > 0 &&
+            !themesApplied.includes(data[i].theme)
+          )
+            match = false;
+
+          if (match && data[i].englishTitle) {
+            if (data[i].englishSongBookNumber) order1.push(data[i]);
+            else order2.push(data[i]);
+          }
+        }
+
+        const filtered = [...order1, ...order2];
+        if (filtered.length > 0) {
+          setFilteredLouvores(filtered);
+          setComplexFilterApplied(true);
+          restored = true;
+        }
+
+        // Atualiza estado e localStorage
+        // setActiveFilters(savedActive);
+        localStorage.setItem("activeFilters", JSON.stringify(savedActive));
+      }
+
+      // 🔹 Restaurar filtros
+      const savedComplex = localStorage.getItem("complexFilterState");
+      const savedActive = localStorage.getItem("activeFilters");
+
+      if (savedComplex) {
+        try {
+          const parsed = JSON.parse(savedComplex);
+          const activeFromComplex = [
+            ...(parsed.formValue?.containsInCiasSongBook
+              ? ["Cias Songbook"]
+              : []),
+            ...(parsed.formValue?.containsVideo ? ["Video"] : []),
+            ...(parsed.themesApplied || []),
+          ];
+          applyFilters(activeFromComplex);
+        } catch (e) {
+          console.error("Erro ao parse complexFilterState:", e);
+        }
+      } else if (savedActive) {
+        try {
+          const parsedActive = JSON.parse(savedActive);
+          applyFilters(parsedActive);
+        } catch (e) {
+          console.error("Erro ao parse activeFilters:", e);
+        }
+      }
+
+      // 🔹 Caso nenhum filtro restaurado, lista completa
+      if (!restored) {
+        const withNumber = data.filter(
+          (p) => p.englishTitle && p.englishSongBookNumber
+        );
+        const withoutNumber = data.filter(
+          (p) => p.englishTitle && !p.englishSongBookNumber
+        );
+        setFilteredLouvores([...withNumber, ...withoutNumber]);
+      }
+    }
+
+    // Cache no aparelho (IndexedDB): mostra a cópia salva na hora e, ao mesmo tempo,
+    // busca a lista nova na API. Quando ela chega, atualiza a tela e a cópia.
+    let cachedSongs = null;
+    let freshShown = false;
+
+    const cacheRead = loadSongList().then((cached) => {
+      if (cached && !freshShown) {
+        cachedSongs = cached;
+        showSongs(cached);
+      }
+    });
+
     fetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
         return res.json();
       })
-      .then((data) => {
-        // Considera apenas os louvores ativos
-        data = data.filter((song) => song.active);
-
-        // Ordena todos os louvores
-        data.sort((a, b) =>
-          naturalCompare(a.englishSongBookNumber, b.englishSongBookNumber)
-        );
-        setLouvores(data);
-
-        let restored = false;
-
-        // Função para aplicar filtros salvos (video, cias e temas)
-        function applyFilters(savedActive) {
-          const formValue = {
-            containsInCiasSongBook: savedActive.includes("Cias Songbook"),
-            containsVideo: savedActive.includes("Video"),
-          };
-          // todos os demais filtros são considerados temas
-          const themesApplied = savedActive.filter(
-            (f) => f !== "Cias Songbook" && f !== "Video"
-          );
-
-          let order1 = [];
-          let order2 = [];
-
-          for (let i = 0; i < data.length; i++) {
-            let match = true;
-
-            if (
-              !formValue.containsInCiasSongBook &&
-              data[i].containsInCiasSongBook
-            ) {
-              match = false;
-            }
-            if (
-              formValue.containsInCiasSongBook &&
-              !data[i].containsInCiasSongBook
-            ) {
-              match = false;
-            }
-            if (formValue.containsVideo && !data[i].linkYoutube) match = false;
-
-            if (
-              themesApplied.length > 0 &&
-              !themesApplied.includes(data[i].theme)
-            )
-              match = false;
-
-            if (match && data[i].englishTitle) {
-              if (data[i].englishSongBookNumber) order1.push(data[i]);
-              else order2.push(data[i]);
-            }
-          }
-
-          const filtered = [...order1, ...order2];
-          if (filtered.length > 0) {
-            setFilteredLouvores(filtered);
-            setComplexFilterApplied(true);
-            restored = true;
-          }
-
-          // Atualiza estado e localStorage
-          // setActiveFilters(savedActive);
-          localStorage.setItem("activeFilters", JSON.stringify(savedActive));
+      .then((fresh) => {
+        saveSongList(fresh);
+        if (!cachedSongs) {
+          freshShown = true;
+          showSongs(fresh);
+          return;
         }
-
-        // 🔹 Restaurar filtros
-        const savedComplex = localStorage.getItem("complexFilterState");
-        const savedActive = localStorage.getItem("activeFilters");
-
-        if (savedComplex) {
-          try {
-            const parsed = JSON.parse(savedComplex);
-            const activeFromComplex = [
-              ...(parsed.formValue?.containsInCiasSongBook
-                ? ["Cias Songbook"]
-                : []),
-              ...(parsed.formValue?.containsVideo ? ["Video"] : []),
-              ...(parsed.themesApplied || []),
-            ];
-            applyFilters(activeFromComplex);
-          } catch (e) {
-            console.error("Erro ao parse complexFilterState:", e);
-          }
-        } else if (savedActive) {
-          try {
-            const parsedActive = JSON.parse(savedActive);
-            applyFilters(parsedActive);
-          } catch (e) {
-            console.error("Erro ao parse activeFilters:", e);
-          }
-        }
-
-        // 🔹 Caso nenhum filtro restaurado, lista completa
-        if (!restored) {
-          const withNumber = data.filter(
-            (p) => p.englishTitle && p.englishSongBookNumber
-          );
-          const withoutNumber = data.filter(
-            (p) => p.englishTitle && !p.englishSongBookNumber
-          );
-          setFilteredLouvores([...withNumber, ...withoutNumber]);
+        // Já está mostrando a cópia salva: só mexe na tela se a lista mudou.
+        if (JSON.stringify(fresh) === JSON.stringify(cachedSongs)) return;
+        if (userFilteredRef.current) {
+          // A pessoa já está buscando/filtrando: não troca o resultado na tela.
+          // A lista nova vale para a próxima busca.
+          setLouvores(activeAndSorted(fresh));
+        } else {
+          showSongs(fresh);
         }
       })
       .catch((err) => {
         console.error("Erro ao buscar louvores:", err);
-        setDisplayError(true);
+        // Sem internet ou API fora do ar: se houver cópia salva, segue com ela.
+        // (Espera a leitura da cópia: sem internet o fetch falha antes dela terminar.)
+        cacheRead.then(() => {
+          if (!cachedSongs) setDisplayError(true);
+        });
       });
     // Carrega a lista só uma vez ao abrir a página. Selecionar/remover louvores (❤️)
     // não precisa baixar a lista de novo; servicePraises é salvo no efeito acima.
@@ -268,6 +311,7 @@ const PraisesList = () => {
           setFilteredLouvores={setFilteredLouvores}
           complexFilterApplied={complexFilterApplied}
           setComplexFilterApplied={setComplexFilterApplied}
+          onUserFilter={() => (userFilteredRef.current = true)}
         />
         <div className="box">
           {displayError && <ErrorDisplay />}

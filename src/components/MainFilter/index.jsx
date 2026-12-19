@@ -13,6 +13,8 @@ export default function MainFilter({
   complexFilterApplied,
   setComplexFilterApplied,
   clearSearchSignal,
+  // Avisa a página quando a pessoa busca ou filtra (não é chamado ao restaurar filtros salvos).
+  onUserFilter = () => {},
 }) {
   const navigate = useNavigate();
   const [openModal, setOpenModal] = useState(false);
@@ -238,6 +240,7 @@ export default function MainFilter({
 
   // Recalcula os filtros ativos ao remover uma tag
   function removeFilterTag(tag) {
+    onUserFilter();
     const updated = activeFilters.filter((f) => f !== tag);
     setActiveFilters(updated);
 
@@ -287,7 +290,10 @@ export default function MainFilter({
             type="text"
             id="filter"
             value={eventValue}
-            onChange={(e) => setEventValue(e.target.value)}
+            onChange={(e) => {
+              onUserFilter();
+              setEventValue(e.target.value);
+            }}
             className="filter"
             placeholder="Which praise song are you looking for?"
           />
@@ -309,7 +315,10 @@ export default function MainFilter({
       <FilterModal
         openModal={openModal}
         onCloseModal={handleClose}
-        setComplexFilter={setComplexFilter}
+        setComplexFilter={(formValue, themesApplied) => {
+          onUserFilter();
+          setComplexFilter(formValue, themesApplied);
+        }}
         complexFilterApplied={complexFilterApplied}
         activeFilters={activeFilters}
       />
