@@ -12,3 +12,15 @@
 
 [context.production.environment]	
     NODE_ENV = "production"
+
+# The service worker must never be cached: browsers check this file to find out that a
+# new version of the site was published (see src/service-worker.js).
+[[headers]]
+  for = "/service-worker.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
