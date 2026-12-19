@@ -30,8 +30,14 @@ import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
 self.skipWaiting();
 clientsClaim();
 
-// The site's own files (index.html, main.js, main.css...), listed at build time.
-precacheAndRoute(self.__WB_MANIFEST);
+// The site's own files (index.html, main.js, main.css...), listed at build time, plus
+// the images from public/ that must show offline from the first visit (logo, error image).
+// If one of these images changes, bump its revision.
+precacheAndRoute([
+  ...self.__WB_MANIFEST,
+  { url: "/images/logomcc.jpeg", revision: "1" },
+  { url: "/images/music-not-found.png", revision: "1" },
+]);
 // Removes the files of older versions.
 cleanupOutdatedCaches();
 

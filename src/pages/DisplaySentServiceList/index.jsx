@@ -5,6 +5,8 @@ import api from "../../services/api";
 import Header from "../../components/Header";
 import PraiseCard from "../../components/PraiseCard";
 import { prefetchSongs } from "../../services/songCache";
+import { loadSharedList, saveSharedList } from "../../services/sharedListCache";
+import ErrorDisplay from "../../components/ErrorDisplay";
 import CommentModal from "../../components/CommentModal";
 
 export default function DisplaySentServiceList() {
@@ -12,24 +14,66 @@ export default function DisplaySentServiceList() {
   const { id } = useParams();
   const [list, setList] = useState({});
   const [praises, setPraises] = useState([]);
+  const [displayError, setDisplayError] = useState(false);
 
   const [openCommentModal, setOpenCommentModal] = useState(false);
   const handleOpenComment = () => setOpenCommentModal(true);
   const handleCloseComment = () => setOpenCommentModal(false);
 
   useEffect(() => {
-    api.get(url + "/" + id).then((res) => {
-      const listData = res.data;
+    function showList(listData) {
       setList(listData);
-      setPraises(listData.songs);
-      // Baixa antes (em segundo plano) os louvores da lista, para funcionarem sem internet.
-      prefetchSongs(
-        (listData.songs || []).map((item) => item.song?.songBookMapId)
-      );
+      setPraises(listData.songs || []);
+      setDisplayError(false);
       localStorage.setItem("sentServiceListId", id);
+    }
+
+    // Cache no aparelho (IndexedDB): mostra a lista salva na hora e, ao mesmo tempo,
+    // busca a lista na API. Sem internet, a lista salva continua funcionando.
+    let cancelled = false;
+    let cachedList = null;
+    let freshShown = false;
+
+    const cacheRead = loadSharedList(id).then((cached) => {
+      if (cached && !cancelled && !freshShown) {
+        cachedList = cached;
+        showList(cached);
+      }
     });
+
+    api
+      .get(url + "/" + id)
+      .then((res) => {
+        const listData = res.data;
+        saveSharedList(id, listData);
+        // Baixa antes (em segundo plano) os louvores da lista, para funcionarem sem internet.
+        prefetchSongs(
+          (listData.songs || []).map((item) => item.song?.songBookMapId)
+        );
+        if (cancelled) return;
+        if (!cachedList) {
+          freshShown = true;
+          showList(listData);
+        } else if (JSON.stringify(listData) !== JSON.stringify(cachedList)) {
+          showList(listData);
+        }
+      })
+      .catch((err) => {
+        // Sem internet: se havia lista salva, ela já está na tela; senão, mostra o erro
+        // em vez de uma página em branco.
+        cacheRead.then(() => {
+          if (!cachedList && !cancelled) {
+            console.error("Erro ao buscar a lista:", err);
+            setDisplayError(true);
+          }
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line
-  }, []);
+  }, [id]);
 
   const newListDate = list.listDate?.substring(0, 10).replaceAll("-", "/");
 
@@ -38,7 +82,11 @@ export default function DisplaySentServiceList() {
       <Header />
 
       <div className="list-container">
-        <div className="box-list">
+        {displayError && <ErrorDisplay />}
+        <div
+          className="box-list"
+          style={displayError ? { display: "none" } : undefined}
+        >
           <div className="title-container">
             <div className="date-container">
               {list.church && <h1>{list.church + " -"}&nbsp;</h1>}
