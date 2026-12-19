@@ -765,10 +765,6 @@ export default function Praise() {
       gestures: louvor.gesturesFile,
     };
 
-    if (fileMap[file]) {
-      setActiveFiles(fileMap[file]);
-    }
-
     setDisplayLyrics(file === "lyrics");
     setDisplayChords(file === "chords");
 
@@ -778,6 +774,11 @@ export default function Praise() {
       lyrics: !louvor.flagLyrics,
       chords: !louvor.flagChords,
     };
+
+    // Louvor marcado para mostrar texto: os arquivos (escondidos) nem são baixados.
+    if (fileMap[file]) {
+      setActiveFiles(shouldDisplay[file] ? fileMap[file] : []);
+    }
 
     setDisplayFilesSVGFlag(shouldDisplay[file] ?? false);
 

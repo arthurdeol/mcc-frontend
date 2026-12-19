@@ -51,18 +51,33 @@ export function filesOf(song) {
   );
 }
 
+/**
+ * The files of a song the site shows, so the ones worth downloading and keeping: not
+ * the lyrics/chords files when the song is set to show text (flagLyrics/flagChords),
+ * and not audio (never shown as a file).
+ */
+export function filesShown(song) {
+  return filesOf(song).filter((file) => {
+    if (file.fileType === "Audio") return false;
+    if (file.fileType === "Lyrics" && song.flagLyrics) return false;
+    if (file.fileType === "Chords" && song.flagChords) return false;
+    return true;
+  });
+}
+
 const fileKey = (songId, fileId) => `${songId}/${fileId}`;
 const filesOfSongRange = (songId) =>
   IDBKeyRange.bound(`${songId}/`, `${songId}/\uffff`);
 
 /**
  * Saves a song as it came from GET /SongBookMap/{id}/Details and marks it as just used.
- * Saved files the song no longer has (replaced or removed) are deleted.
+ * Saved files the song no longer shows (replaced, removed, or the song now shows text)
+ * are deleted.
  */
 export async function saveSong(id, song) {
   try {
     const songSize = JSON.stringify(song).length;
-    const fileIds = new Set(filesOf(song).map((f) => f.songBookMapFilesId));
+    const fileIds = new Set(filesShown(song).map((f) => f.songBookMapFilesId));
     await withTimeout(
       run(
         ["songs", "songMeta", "songFiles"],
@@ -255,8 +270,7 @@ export async function prefetchSongs(ids) {
         song = await res.json();
         await saveSong(id, song);
       }
-      for (const file of filesOf(song)) {
-        if (file.fileType === "Audio") continue;
+      for (const file of filesShown(song)) {
         if (await hasSongFile(id, file.songBookMapFilesId)) continue;
         const res = await fetch(
           `${API}/SongBookMapFiles/${file.songBookMapFilesId}/Content`
