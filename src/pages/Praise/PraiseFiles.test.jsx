@@ -101,4 +101,32 @@ describe("Song files on demand", () => {
     await waitFor(() => expect(container.querySelector(".text-error-page")).not.toBeNull());
     expect(images()).toEqual([]);
   });
+
+  test("song set to show the chords as text: the chords files are not downloaded", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ...songWithFiles, flagChords: true }),
+    });
+
+    renderPraise("/praise/song-1/chords");
+
+    expect(await screen.findByText(/^Amazing grace$/)).toBeInTheDocument(); // chords as text
+    await new Promise((r) => setTimeout(r, 50));
+    expect(cache.fileRequests).toEqual([]);
+    expect(images()).toEqual([]);
+  });
+
+  test("song set to show the lyrics as text: the sheet music files still come", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ...songWithFiles, flagLyrics: true, flagChords: true }),
+    });
+
+    renderPraise("/praise/song-1/musicSheet");
+
+    await waitFor(() => expect(images()).toHaveLength(1));
+    expect(cache.fileRequests).toEqual(["song-1/sheet-1"]);
+  });
 });

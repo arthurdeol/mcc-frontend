@@ -76,3 +76,27 @@ describe("getSongFile", () => {
     await expect(getSongFile("song-1", { songBookMapFilesId: "x" })).rejects.toThrow();
   });
 });
+
+describe("filesShown (files worth downloading)", () => {
+  const { filesShown } = require("./songCache");
+  const f = (id, fileType) => ({ songBookMapFilesId: id, fileType, document: null });
+  const song = (flags) => ({
+    ...flags,
+    lyricsPdf: [f("l1", "Lyrics")],
+    chordsPdf: [f("c1", "Chords")],
+    sheetMusicPdf: [f("s1", "SheetMusic")],
+    gesturesFile: [f("g1", "Gestures")],
+    audioFile: [f("a1", "Audio")],
+  });
+  const ids = (s) => filesShown(s).map((x) => x.songBookMapFilesId);
+
+  test("song showing files: every file but audio", () => {
+    expect(ids(song({ flagLyrics: false, flagChords: false }))).toEqual(["l1", "c1", "s1", "g1"]);
+  });
+
+  test("lyrics and chords set to text: their files are skipped", () => {
+    expect(ids(song({ flagLyrics: true, flagChords: false }))).toEqual(["c1", "s1", "g1"]);
+    expect(ids(song({ flagLyrics: false, flagChords: true }))).toEqual(["l1", "s1", "g1"]);
+    expect(ids(song({ flagLyrics: true, flagChords: true }))).toEqual(["s1", "g1"]);
+  });
+});
