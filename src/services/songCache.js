@@ -3,8 +3,15 @@
 //  - the songs of the service list (❤️) and of an opened shared list, downloaded ahead,
 //    so the whole service works without internet.
 //
-// Songs with files can weigh more than 1 MB each, so the cache has a size limit: when it
-// is exceeded, the songs used longest ago go first. Songs in the service list stay.
+// The song comes from GET /SongBookMap/{id}/Details (texts and the list of its files);
+// each file (sheet music, gestures...) is downloaded on its own, when its tab is opened or
+// ahead for the service list, and kept in the "songFiles" store with key "songId/fileId".
+// Songs saved before that (from GET .../Get) carry the files inside (file.document) and
+// keep working.
+//
+// Files can weigh more than 1 MB each, so the cache has a size limit: when it is
+// exceeded, the songs used longest ago go first, with their files. Songs in the service
+// list stay.
 //
 // Every function fails quietly: without IndexedDB the site works as before.
 
@@ -29,15 +36,56 @@ export async function loadSong(id) {
   }
 }
 
-/** Saves a song as it came from GET /SongBookMap/{id}/Get and marks it as just used. */
+const FILE_LISTS = [
+  "lyricsPdf",
+  "chordsPdf",
+  "sheetMusicPdf",
+  "gesturesFile",
+  "audioFile",
+];
+
+/** The files of a song that are downloaded on their own (no content inside the song). */
+export function filesOf(song) {
+  return FILE_LISTS.flatMap((list) => (song && song[list]) || []).filter(
+    (file) => file && file.songBookMapFilesId && !file.document
+  );
+}
+
+const fileKey = (songId, fileId) => `${songId}/${fileId}`;
+const filesOfSongRange = (songId) =>
+  IDBKeyRange.bound(`${songId}/`, `${songId}/\uffff`);
+
+/**
+ * Saves a song as it came from GET /SongBookMap/{id}/Details and marks it as just used.
+ * Saved files the song no longer has (replaced or removed) are deleted.
+ */
 export async function saveSong(id, song) {
   try {
-    const size = JSON.stringify(song).length;
+    const songSize = JSON.stringify(song).length;
+    const fileIds = new Set(filesOf(song).map((f) => f.songBookMapFilesId));
     await withTimeout(
-      run(["songs", "songMeta"], "readwrite", ({ songs, songMeta }) => {
-        songs.put({ formatVersion: FORMAT_VERSION, song }, id);
-        songMeta.put({ size, usedAt: Date.now() }, id);
-      })
+      run(
+        ["songs", "songMeta", "songFiles"],
+        "readwrite",
+        ({ songs, songMeta, songFiles }) => {
+          songs.put({ formatVersion: FORMAT_VERSION, song }, id);
+          let filesSize = 0;
+          songFiles.openCursor(filesOfSongRange(id)).onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (cursor) {
+              const fileId = String(cursor.key).slice(id.length + 1);
+              if (fileIds.has(fileId)) filesSize += cursor.value.size || 0;
+              else cursor.delete();
+              cursor.continue();
+            } else {
+              songMeta.put(
+                { size: songSize + filesSize, songSize, filesSize, usedAt: Date.now() },
+                id
+              );
+            }
+          };
+        }
+      )
     );
     await pruneSongs();
   } catch {
@@ -45,12 +93,74 @@ export async function saveSong(id, song) {
   }
 }
 
-async function isSaved(id) {
+/** A saved file of a song (Blob), or null. */
+export async function loadSongFile(songId, fileId) {
   try {
-    const meta = await withTimeout(
-      run(["songMeta"], "readonly", ({ songMeta }) => songMeta.get(id))
+    const saved = await withTimeout(
+      run(["songFiles"], "readonly", ({ songFiles }) =>
+        songFiles.get(fileKey(songId, fileId))
+      )
     );
-    return Boolean(meta);
+    return saved ? new Blob([saved.data], { type: saved.type }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves a file of a song that is saved (files of songs not saved are not kept). */
+export async function saveSongFile(songId, fileId, blob) {
+  try {
+    const data = await blob.arrayBuffer();
+    const size = data.byteLength;
+    await withTimeout(
+      run(["songMeta", "songFiles"], "readwrite", ({ songMeta, songFiles }) => {
+        songMeta.get(songId).onsuccess = (e) => {
+          const meta = e.target.result;
+          if (!meta) return;
+          const key = fileKey(songId, fileId);
+          songFiles.get(key).onsuccess = (e2) => {
+            const old = e2.target.result;
+            const songSize = meta.songSize ?? meta.size;
+            const filesSize = (meta.filesSize || 0) - ((old && old.size) || 0) + size;
+            songFiles.put({ type: blob.type, data, size }, key);
+            songMeta.put(
+              { size: songSize + filesSize, songSize, filesSize, usedAt: Date.now() },
+              songId
+            );
+          };
+        };
+      })
+    );
+    await pruneSongs();
+  } catch {
+    // Not saved: downloaded again next time.
+  }
+}
+
+/**
+ * A file of a song (Blob): from the device if saved, otherwise downloaded from the API
+ * (GET /SongBookMapFiles/{fileId}/Content) and saved. Rejects offline when not saved.
+ */
+export async function getSongFile(songId, file) {
+  const fileId = file.songBookMapFilesId;
+  const saved = await loadSongFile(songId, fileId);
+  if (saved) return saved;
+  const res = await fetch(`${API}/SongBookMapFiles/${fileId}/Content`);
+  if (!res.ok) throw new Error(`File download failed: ${res.status}`);
+  const blob = await res.blob();
+  saveSongFile(songId, fileId, blob);
+  return blob;
+}
+
+async function hasSongFile(songId, fileId) {
+  try {
+    const count = await withTimeout(
+      run(["songFiles"], "readonly", ({ songFiles }) =>
+        songFiles.count(fileKey(songId, fileId))
+      ),
+      0
+    );
+    return count > 0;
   } catch {
     return false;
   }
@@ -103,12 +213,17 @@ export async function pruneSongs(maxBytes = MAX_BYTES) {
     const toRemove = songsToRemove(all, serviceListIds(), maxBytes);
     if (toRemove.length === 0) return;
     await withTimeout(
-      run(["songs", "songMeta"], "readwrite", ({ songs, songMeta }) => {
-        for (const id of toRemove) {
-          songs.delete(id);
-          songMeta.delete(id);
+      run(
+        ["songs", "songMeta", "songFiles"],
+        "readwrite",
+        ({ songs, songMeta, songFiles }) => {
+          for (const id of toRemove) {
+            songs.delete(id);
+            songMeta.delete(id);
+            songFiles.delete(filesOfSongRange(id));
+          }
         }
-      })
+      )
     );
   } catch {
     // Nothing removed; tried again on the next save.
@@ -118,7 +233,8 @@ export async function pruneSongs(maxBytes = MAX_BYTES) {
 const downloading = new Set();
 
 /**
- * Downloads, one at a time and in the background, the songs not saved yet.
+ * Downloads, one at a time and in the background, the songs not saved yet and the files
+ * (sheet music, gestures...) of those songs not saved yet, so they open offline.
  * Skipped without internet or when the phone asks to save data.
  */
 export async function prefetchSongs(ids) {
@@ -132,10 +248,22 @@ export async function prefetchSongs(ids) {
     if (!id || downloading.has(id)) continue;
     downloading.add(id);
     try {
-      if (await isSaved(id)) continue;
-      const res = await fetch(`${API}/SongBookMap/${id}/Get`);
-      if (!res.ok) continue;
-      await saveSong(id, await res.json());
+      let song = await loadSong(id);
+      if (!song) {
+        const res = await fetch(`${API}/SongBookMap/${id}/Details`);
+        if (!res.ok) continue;
+        song = await res.json();
+        await saveSong(id, song);
+      }
+      for (const file of filesOf(song)) {
+        if (file.fileType === "Audio") continue;
+        if (await hasSongFile(id, file.songBookMapFilesId)) continue;
+        const res = await fetch(
+          `${API}/SongBookMapFiles/${file.songBookMapFilesId}/Content`
+        );
+        if (!res.ok) continue;
+        await saveSongFile(id, file.songBookMapFilesId, await res.blob());
+      }
     } catch {
       // Offline or API down: tried again next time the list is opened.
     } finally {

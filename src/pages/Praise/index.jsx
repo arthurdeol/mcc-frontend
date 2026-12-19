@@ -7,14 +7,20 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HiArrowCircleRight, HiArrowCircleLeft } from "react-icons/hi";
 import { FiPlus, FiMinus, FiColumns } from "react-icons/fi";
 import { LuListEnd } from "react-icons/lu";
-import { loadSong, saveSong } from "../../services/songCache";
+import { getSongFile, loadSong, saveSong } from "../../services/songCache";
+import ErrorDisplay from "../../components/ErrorDisplay";
 
 export default function Praise() {
   const navigate = useNavigate();
   const { id, file } = useParams();
   const [louvor, setLouvor] = useState("");
+  // Files (sheet music, gestures...) of the open tab, and their image urls once loaded.
+  const [activeFiles, setActiveFiles] = useState(null);
   const [fileArray, setFileArray] = useState([]);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [filesError, setFilesError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [displayLyrics, setDisplayLyrics] = useState(false);
   const [displayChords, setDisplayChords] = useState(false);
   const [displayFilesSVGFlag, setDisplayFilesSVGFlag] = useState(false);
@@ -81,6 +87,7 @@ export default function Praise() {
     // Cache no aparelho (IndexedDB): mostra o louvor salvo na hora e, ao mesmo tempo,
     // busca o louvor na API. Se mudou, atualiza a tela e a cópia salva.
     let cancelled = false; // trocou de louvor antes de terminar
+    setLoadError(false); // erro de um louvor anterior (ex.: botões de próximo/anterior)
     let cachedSong = null;
     let freshShown = false;
 
@@ -91,7 +98,8 @@ export default function Praise() {
       }
     });
 
-    fetch(`https://mccapi.up.railway.app/SongBookMap/${id}/Get`)
+    // Sem o conteúdo dos arquivos: cada arquivo é baixado só quando a aba dele é aberta.
+    fetch(`https://mccapi.up.railway.app/SongBookMap/${id}/Details`)
       .then((response) => {
         if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
         return response.json();
@@ -108,8 +116,13 @@ export default function Praise() {
       })
       .catch((err) => {
         // Sem internet ou API fora do ar: se havia cópia salva, ela já está na tela.
+        // Senão, mostra a mensagem de erro em vez de carregar para sempre.
         cacheRead.then(() => {
-          if (!cachedSong) console.error("Erro ao buscar louvor:", err);
+          if (!cachedSong && !cancelled) {
+            console.error("Erro ao buscar louvor:", err);
+            setLoadError(true);
+            setLoading(false);
+          }
         });
       });
 
@@ -119,6 +132,41 @@ export default function Praise() {
     // Baixa o louvor só quando muda o louvor (id). Trocar de aba (file) não baixa de novo.
     // eslint-disable-next-line
   }, [id]);
+
+  // Arquivos da aba aberta: do aparelho se já foram baixados, senão da API (e salvos).
+  useEffect(() => {
+    if (!activeFiles) return;
+    let cancelled = false;
+    const objectUrls = [];
+    setFilesError(false);
+    setFilesLoading(true);
+
+    Promise.allSettled(
+      activeFiles.map(async (file) => {
+        // Louvor salvo antes desta versão: o arquivo veio junto (base64).
+        if (file.document) return setUrl(file);
+        const blob = await getSongFile(id, file);
+        const url = URL.createObjectURL(blob);
+        if (cancelled) URL.revokeObjectURL(url);
+        else objectUrls.push(url);
+        return url;
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      const urls = results
+        .filter((r) => r.status === "fulfilled")
+        .map((r) => r.value);
+      setFileArray(urls);
+      setFilesError(urls.length < results.length);
+      setFilesLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+    // eslint-disable-next-line
+  }, [activeFiles]);
 
   // Troca de aba (letra/cifra/partitura...) usando o louvor que já está carregado.
   useEffect(() => {
@@ -718,7 +766,7 @@ export default function Praise() {
     };
 
     if (fileMap[file]) {
-      setFileArray(fileMap[file].map(setUrl));
+      setActiveFiles(fileMap[file]);
     }
 
     setDisplayLyrics(file === "lyrics");
@@ -757,6 +805,8 @@ export default function Praise() {
             <CircularProgress color="inherit" />
           </Stack>
         </div>
+      ) : loadError ? (
+        <ErrorDisplay />
       ) : (
         <div className="file-container">
           <div className="top-right-buttons">
@@ -826,9 +876,22 @@ export default function Praise() {
           {/* -------------------------- File SVG ------------------------------ */}
           {displayFilesSVGFlag && (
             <div className="file-content">
-              {fileArray.map((url, i) => (
-                <img key={i} src={url} alt="praiseImg" className="file" />
-              ))}
+              {filesLoading ? (
+                <div className="progress-container">
+                  <Stack
+                    sx={{ color: "var(--color-dark-gray)" }}
+                    spacing={2}
+                    direction="row"
+                  >
+                    <CircularProgress color="inherit" />
+                  </Stack>
+                </div>
+              ) : (
+                fileArray.map((url, i) => (
+                  <img key={i} src={url} alt="praiseImg" className="file" />
+                ))
+              )}
+              {!filesLoading && filesError && <ErrorDisplay />}
             </div>
           )}
 

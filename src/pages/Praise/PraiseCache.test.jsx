@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useNavigate } from "react-router-dom";
 import Praise from ".";
 import { songDetail } from "../../testUtils/fakeApi";
 
@@ -18,6 +18,7 @@ jest.mock("../../services/songCache", () => {
       store.songs[id] = song;
     },
     prefetchSongs: async () => {},
+    getSongFile: async () => new Blob(["<svg/>"], { type: "image/svg+xml" }),
   };
 });
 const cache = jest.requireMock("../../services/songCache").__store;
@@ -98,4 +99,41 @@ describe("Praise page device cache", () => {
 
     expect(await screen.findByText(/Amazing grace\.\.\./)).toBeInTheDocument();
   });
+
+  test("offline and the song was never saved: shows the error message, not an endless spinner", async () => {
+    const api = controlledApi();
+    const { container } = renderPraise("/praise/song-1/lyrics");
+
+    await api.fail();
+
+    expect(container.querySelector(".text-error-page")).not.toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  test("after an error, opening another (saved) song shows it", async () => {
+    cache.songs["song-2"] = songDetail("song-2");
+    const api = controlledApi();
+    const { container } = render(
+      <MemoryRouter initialEntries={["/praise/song-1/lyrics"]}>
+        <CaptureNavigate />
+        <Routes>
+          <Route path="/praise/:id/:file" element={<Praise />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await api.fail();
+    expect(container.querySelector(".text-error-page")).not.toBeNull();
+
+    await act(async () => goTo("/praise/song-2/lyrics"));
+
+    expect(await screen.findByText(/O Lord my God\.\.\./)).toBeInTheDocument();
+    expect(container.querySelector(".text-error-page")).toBeNull();
+  });
 });
+
+// Navigates inside the same router, like the next/previous song buttons.
+let goTo = () => {};
+function CaptureNavigate() {
+  goTo = useNavigate();
+  return null;
+}
