@@ -6,10 +6,14 @@ import { songs, summaryOf } from "../../testUtils/fakeApi";
 // jsdom has no IndexedDB: an in-memory copy of the device cache.
 // (Plain functions, not jest.fn: CRA resets jest.fn mocks before every test.)
 jest.mock("../../services/songListCache", () => {
-  const store = { songs: null, saves: [] };
+  const store = { songs: null, saves: [], readDelayMs: 0 };
   return {
     __store: store,
-    loadSongList: async () => store.songs,
+    loadSongList: async () => {
+      if (store.readDelayMs)
+        await new Promise((r) => setTimeout(r, store.readDelayMs));
+      return store.songs;
+    },
     saveSongList: async (songs) => {
       store.songs = songs;
       store.saves.push(songs);
@@ -59,6 +63,7 @@ const errorShown = (container) => container.querySelector(".text-error-page");
 beforeEach(() => {
   cacheStore.songs = null;
   cacheStore.saves = [];
+  cacheStore.readDelayMs = 0;
 });
 
 describe("PraisesList device cache", () => {
@@ -103,6 +108,19 @@ describe("PraisesList device cache", () => {
     await api.fail();
 
     expect(screen.getByText(/Amazing Grace/)).toBeInTheDocument();
+    expect(errorShown(container)).toBeNull();
+  });
+
+  test("without internet, uses the saved list even if the API fails before it is read", async () => {
+    // Offline, fetch fails at once, while IndexedDB is still reading.
+    cacheStore.songs = apiSongs;
+    cacheStore.readDelayMs = 50;
+    const api = controlledApi();
+    const { container } = renderList();
+
+    await api.fail();
+
+    expect(await screen.findByText(/Amazing Grace/)).toBeInTheDocument();
     expect(errorShown(container)).toBeNull();
   });
 

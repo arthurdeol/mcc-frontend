@@ -181,7 +181,7 @@ const PraisesList = () => {
     let cachedSongs = null;
     let freshShown = false;
 
-    loadSongList().then((cached) => {
+    const cacheRead = loadSongList().then((cached) => {
       if (cached && !freshShown) {
         cachedSongs = cached;
         showSongs(cached);
@@ -212,8 +212,11 @@ const PraisesList = () => {
       })
       .catch((err) => {
         console.error("Erro ao buscar louvores:", err);
-        // Sem internet ou API fora do ar: se já mostrou a cópia salva, segue com ela.
-        if (!cachedSongs) setDisplayError(true);
+        // Sem internet ou API fora do ar: se houver cópia salva, segue com ela.
+        // (Espera a leitura da cópia: sem internet o fetch falha antes dela terminar.)
+        cacheRead.then(() => {
+          if (!cachedSongs) setDisplayError(true);
+        });
       });
     // Carrega a lista só uma vez ao abrir a página. Selecionar/remover louvores (❤️)
     // não precisa baixar a lista de novo; servicePraises é salvo no efeito acima.
