@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import api from "../../services/api";
 import Header from "../../components/Header";
 import PraiseCard from "../../components/PraiseCard";
+import { prefetchSongs } from "../../services/songCache";
 import CommentModal from "../../components/CommentModal";
 
 export default function DisplaySentServiceList() {
@@ -21,6 +22,10 @@ export default function DisplaySentServiceList() {
       const listData = res.data;
       setList(listData);
       setPraises(listData.songs);
+      // Baixa antes (em segundo plano) os louvores da lista, para funcionarem sem internet.
+      prefetchSongs(
+        (listData.songs || []).map((item) => item.song?.songBookMapId)
+      );
       localStorage.setItem("sentServiceListId", id);
     });
     // eslint-disable-next-line

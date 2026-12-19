@@ -4,6 +4,7 @@ import Header from "../../components/Header";
 import { DragDropContext, Droppable, Draggable } from "react-beautiful-dnd";
 import { IoHeartSharp } from "react-icons/io5";
 import PraiseCard from "../../components/PraiseCard";
+import { prefetchSongs } from "../../services/songCache";
 import SendList from "../../components/SendList";
 import Modal from "@mui/material/Modal";
 import Box from "@mui/material/Box";
@@ -21,6 +22,11 @@ export default function MyPraisesList() {
 
   useEffect(() => {
     localStorage.setItem("servicePraisesList", JSON.stringify(servicePraises));
+  }, [servicePraises]);
+
+  // Baixa antes (em segundo plano) os louvores da lista do culto, para funcionarem sem internet.
+  useEffect(() => {
+    prefetchSongs(servicePraises.map((p) => p.songBookMapId));
   }, [servicePraises]);
 
   const deletePraiseFromServiceList = (praiseId) => {

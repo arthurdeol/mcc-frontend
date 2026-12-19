@@ -7,6 +7,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HiArrowCircleRight, HiArrowCircleLeft } from "react-icons/hi";
 import { FiPlus, FiMinus, FiColumns } from "react-icons/fi";
 import { LuListEnd } from "react-icons/lu";
+import { loadSong, saveSong } from "../../services/songCache";
 
 export default function Praise() {
   const navigate = useNavigate();
@@ -32,10 +33,8 @@ export default function Praise() {
   const [constainsBreakChords, setContainsBreakChords] = useState(false);
 
   useEffect(() => {
-    async function fetchData() {
-      const url = `https://mccapi.up.railway.app/SongBookMap/${id}/Get`;
-      const response = await fetch(url);
-      const louvorData = await response.json();
+    // Mostra o louvor na tela (textos de letra/cifra, tom).
+    function showSong(louvorData) {
       const keyWithouScale = louvorData.chordsKey;
 
       setLouvor(louvorData);
@@ -78,7 +77,45 @@ export default function Praise() {
       }
       setLoading(false);
     }
-    fetchData();
+
+    // Cache no aparelho (IndexedDB): mostra o louvor salvo na hora e, ao mesmo tempo,
+    // busca o louvor na API. Se mudou, atualiza a tela e a cópia salva.
+    let cancelled = false; // trocou de louvor antes de terminar
+    let cachedSong = null;
+    let freshShown = false;
+
+    const cacheRead = loadSong(id).then((cached) => {
+      if (cached && !cancelled && !freshShown) {
+        cachedSong = cached;
+        showSong(cached);
+      }
+    });
+
+    fetch(`https://mccapi.up.railway.app/SongBookMap/${id}/Get`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
+        return response.json();
+      })
+      .then((fresh) => {
+        saveSong(id, fresh);
+        if (cancelled) return;
+        if (!cachedSong) {
+          freshShown = true;
+          showSong(fresh);
+        } else if (JSON.stringify(fresh) !== JSON.stringify(cachedSong)) {
+          showSong(fresh);
+        }
+      })
+      .catch((err) => {
+        // Sem internet ou API fora do ar: se havia cópia salva, ela já está na tela.
+        cacheRead.then(() => {
+          if (!cachedSong) console.error("Erro ao buscar louvor:", err);
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
     // Baixa o louvor só quando muda o louvor (id). Trocar de aba (file) não baixa de novo.
     // eslint-disable-next-line
   }, [id]);
