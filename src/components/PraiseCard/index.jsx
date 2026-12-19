@@ -20,7 +20,7 @@ export default function PraiseCard({
   servicePraises = null,
   unSelectPraise = null,
   deletePraiseFromServiceList = null,
-  setLastClickedPraise,
+  setLastClickedPraise = () => {}, // opcional: só a lista principal usa (rolagem ao voltar)
 }) {
   const [openModalYoutube, setOpenModalYoutube] = useState(false);
   const handleOpenModalYoutube = () => setOpenModalYoutube(true);
