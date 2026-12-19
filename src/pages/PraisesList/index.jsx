@@ -29,7 +29,8 @@ const PraisesList = () => {
 
   const [displayError, setDisplayError] = useState(false);
   const [praiseNotFound, setPraiseNotFound] = useState(false);
-  const url = "https://mccapi.up.railway.app/SongBookMap";
+  // Summary: the list without the full lyrics/chords texts (about half the download).
+  const url = "https://mccapi.up.railway.app/SongBookMap/Summary";
 
   function naturalCompare(a, b) {
     let ax = [],

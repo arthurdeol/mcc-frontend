@@ -37,6 +37,11 @@ export const songs = [
   },
 ];
 
+/** Like GET /SongBookMap/Summary: no lyrics/chords texts, only hasLyrics/hasChords. */
+export function summaryOf({ lyrics, chords, ...rest }) {
+  return { ...rest, hasLyrics: Boolean(lyrics), hasChords: Boolean(chords) };
+}
+
 export function songDetail(id) {
   const song = songs.find((s) => s.songBookMapId === id);
   return {
@@ -55,6 +60,7 @@ export function installFakeFetch() {
     const path = new URL(url).pathname;
     let body;
     if (path === "/SongBookMap") body = songs;
+    else if (path === "/SongBookMap/Summary") body = songs.map(summaryOf);
     else if (/^\/SongBookMap\/[^/]+\/Get$/.test(path)) body = songDetail(path.split("/")[2]);
     else return { ok: false, status: 404, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(body)) };

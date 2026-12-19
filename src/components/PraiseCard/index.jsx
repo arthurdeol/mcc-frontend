@@ -26,6 +26,11 @@ export default function PraiseCard({
   const handleOpenModalYoutube = () => setOpenModalYoutube(true);
   const handleCloseModalYoutube = () => setOpenModalYoutube(false);
 
+  // The song list (/SongBookMap/Summary) only says whether lyrics/chords texts exist.
+  // Full song objects (admin, shared lists, older saved lists) still have the texts.
+  const hasLyricsText = praise.hasLyrics ?? Boolean(praise.lyrics);
+  const hasChordsText = praise.hasChords ?? Boolean(praise.chords);
+
   return (
     <Card>
       <div className="text-container">
@@ -159,7 +164,7 @@ export default function PraiseCard({
             <Link
               onClick={() => setLastClickedPraise(praise.songBookMapId)}
               to={
-                praise.linkPdfLyrics || praise.lyrics
+                praise.linkPdfLyrics || hasLyricsText
                   ? `/praise/${praise.songBookMapId}/lyrics`
                   : null
               }
@@ -167,7 +172,7 @@ export default function PraiseCard({
             >
               <LuType
                 color={
-                  (praise.flagLyrics && praise.lyrics) ||
+                  (praise.flagLyrics && hasLyricsText) ||
                   (!praise.flagLyrics && praise.linkPdfLyrics)
                     ? "var(--color-black)"
                     : "var(--color-gray-2)"
@@ -179,7 +184,7 @@ export default function PraiseCard({
             <Link
               onClick={() => setLastClickedPraise(praise.songBookMapId)}
               to={
-                praise.linkChords || praise.chords
+                praise.linkChords || hasChordsText
                   ? `/praise/${praise.songBookMapId}/chords`
                   : null
               }
@@ -187,7 +192,7 @@ export default function PraiseCard({
             >
               <LiaGuitarSolid
                 color={
-                  (praise.flagChords && praise.chords) ||
+                  (praise.flagChords && hasChordsText) ||
                   (!praise.flagChords && praise.linkChords)
                     ? "var(--color-black)"
                     : "var(--color-gray-2)"

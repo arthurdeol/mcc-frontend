@@ -3,7 +3,8 @@ import { MemoryRouter } from "react-router-dom";
 import PraisesList from ".";
 import { installFakeFetch, callsTo } from "../../testUtils/fakeApi";
 
-const LIST = /^\/SongBookMap$/;
+const LIST = /^\/SongBookMap\/Summary$/;
+const FULL_LIST = /^\/SongBookMap$/;
 
 function renderList() {
   return render(
@@ -33,6 +34,15 @@ describe("PraisesList data loading", () => {
     await screen.findByText(/Amazing Grace/);
 
     await waitFor(() => expect(callsTo(fetchMock, LIST)).toBe(1));
+  });
+
+  test("uses the summary list, not the full list with every lyrics and chords text", async () => {
+    const fetchMock = installFakeFetch();
+    renderList();
+    await screen.findByText(/Amazing Grace/);
+
+    expect(callsTo(fetchMock, LIST)).toBe(1);
+    expect(callsTo(fetchMock, FULL_LIST)).toBe(0);
   });
 
   test("adding and removing a song from the service list does not download the list again", async () => {
