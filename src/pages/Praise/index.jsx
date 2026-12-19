@@ -8,6 +8,7 @@ import { HiArrowCircleRight, HiArrowCircleLeft } from "react-icons/hi";
 import { FiPlus, FiMinus, FiColumns } from "react-icons/fi";
 import { LuListEnd } from "react-icons/lu";
 import { getSongFile, loadSong, saveSong } from "../../services/songCache";
+import { loadSongFromTexts } from "../../services/songTextsCache";
 import ErrorDisplay from "../../components/ErrorDisplay";
 
 export default function Praise() {
@@ -116,13 +117,19 @@ export default function Praise() {
       })
       .catch((err) => {
         // Sem internet ou API fora do ar: se havia cópia salva, ela já está na tela.
-        // Senão, mostra a mensagem de erro em vez de carregar para sempre.
-        cacheRead.then(() => {
-          if (!cachedSong && !cancelled) {
-            console.error("Erro ao buscar louvor:", err);
-            setLoadError(true);
-            setLoading(false);
+        // Senão, monta o louvor com a lista e os textos guardados no aparelho (só texto);
+        // sem isso, mostra a mensagem de erro em vez de carregar para sempre.
+        cacheRead.then(async () => {
+          if (cachedSong || cancelled) return;
+          const fromTexts = await loadSongFromTexts(id);
+          if (cancelled) return;
+          if (fromTexts) {
+            showSong(fromTexts);
+            return;
           }
+          console.error("Erro ao buscar louvor:", err);
+          setLoadError(true);
+          setLoading(false);
         });
       });
 
@@ -875,7 +882,9 @@ export default function Praise() {
           )}
 
           {/* -------------------------- File SVG ------------------------------ */}
-          {displayFilesSVGFlag && (
+          {/* Louvor montado só com os textos guardados (sem internet): sem arquivos. */}
+          {displayFilesSVGFlag && louvor.textsOnly && <ErrorDisplay />}
+          {displayFilesSVGFlag && !louvor.textsOnly && (
             <div className="file-content">
               {filesLoading ? (
                 <div className="progress-container">
