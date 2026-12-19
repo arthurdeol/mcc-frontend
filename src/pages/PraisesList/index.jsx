@@ -9,6 +9,7 @@ import ErrorDisplay from "../../components/ErrorDisplay";
 import PraiseCard from "../../components/PraiseCard";
 import { IoArrowUp, IoArrowDown } from "react-icons/io5";
 import { loadSongList, saveSongList } from "../../services/songListCache";
+import { prefetchSongs } from "../../services/songCache";
 
 const PraisesList = () => {
   const [showUpButton, setShowUpButton] = useState(false);
@@ -67,6 +68,11 @@ const PraisesList = () => {
 
   useEffect(() => {
     localStorage.setItem("servicePraisesList", JSON.stringify(servicePraises));
+  }, [servicePraises]);
+
+  // Baixa antes (em segundo plano) os louvores da lista do culto, para funcionarem sem internet.
+  useEffect(() => {
+    prefetchSongs(servicePraises.map((p) => p.songBookMapId));
   }, [servicePraises]);
 
   useEffect(() => {

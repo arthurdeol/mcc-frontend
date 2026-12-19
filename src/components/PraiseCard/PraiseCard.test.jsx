@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 import PraiseCard from ".";
 import { summaryOf } from "../../testUtils/fakeApi";
 
@@ -55,5 +55,27 @@ describe("PraiseCard lyrics and chords icons", () => {
     expect(lyrics.href).toBe("/praise/song-1/lyrics");
     expect(lyrics.color).toBe("var(--color-black)");
     expect(chords.color).toBe("var(--color-gray-2)");
+  });
+});
+
+describe("PraiseCard links", () => {
+  test("opening a song from a list without setLastClickedPraise stays in the app (no page reload)", () => {
+    // My praises list and shared lists don't pass setLastClickedPraise. Before, the click
+    // threw, the in-app navigation was skipped and the browser reloaded the whole site.
+    const praise = { ...base, flagLyrics: true, lyrics: "Amazing grace..." };
+    const { container } = render(
+      <MemoryRouter initialEntries={["/my-praises-list"]}>
+        <Routes>
+          <Route path="/my-praises-list" element={<PraiseCard praise={praise} />} />
+          <Route path="/praise/:id/:file" element={<p>song page</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const lyricsLink = container.querySelector('a[href="/praise/song-1/lyrics"]');
+    const notHandledByTheApp = fireEvent.click(lyricsLink); // true = browser would navigate itself
+
+    expect(notHandledByTheApp).toBe(false);
+    expect(screen.getByText("song page")).toBeInTheDocument();
   });
 });
