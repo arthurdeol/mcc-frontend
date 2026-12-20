@@ -1,5 +1,6 @@
 import { Container } from "./styles";
 import Header from "../../../components/Header";
+import { authHeaders } from "../../../services/api";
 import { useState, useEffect } from "react";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -27,7 +28,7 @@ export default function HistoryPage() {
   useEffect(() => {
     async function fetchData() {
       const url = `https://mccapi.up.railway.app/log`;
-      const response = await fetch(url);
+      const response = await fetch(url, { headers: authHeaders() });
       const data = await response.json();
       setRows(data);
     }
