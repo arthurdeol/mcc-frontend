@@ -63,5 +63,10 @@
   "devDependencies": {
     "ajv": "^7.2.4",
     "web-vitals": "^4.2.1"
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^axios$": "axios/dist/node/axios.cjs"
+    }
   }
 }
