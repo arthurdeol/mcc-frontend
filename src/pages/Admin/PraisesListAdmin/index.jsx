@@ -11,6 +11,7 @@ import { IoArrowUp } from "react-icons/io5";
 import FilterAdmin from "../../../components/FilterAdmin";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
+import { API_URL } from "../../../config";
 
 const PraisesListAdmin = () => {
   const [louvores, setLouvores] = useState([]);
@@ -56,7 +57,7 @@ const PraisesListAdmin = () => {
 
   const [displayError, setDisplayError] = useState(false);
   const [praiseNotFound, setPraiseNotFound] = useState(false);
-  const url = "https://mccapi.up.railway.app/SongBookMap";
+  const url = `${API_URL}/SongBookMap`;
 
   const [openFilterAdmin, setOpenFilterAdmin] = useState(false);
   const handleOpenFilterAdmin = () => setOpenFilterAdmin(true);

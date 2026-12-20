@@ -14,6 +14,7 @@ import {
   IconButton,
   InputAdornment,
 } from "@mui/material";
+import { API_URL } from "../../../config";
 
 export default function LoginAdmin() {
   const [email, setEmail] = useState("");
@@ -60,7 +61,7 @@ export default function LoginAdmin() {
 
     try {
       const response = await axios.post(
-        "https://mccapi.up.railway.app/Account/login",
+        `${API_URL}/Account/login`,
         {
           email,
           password,
@@ -74,9 +75,8 @@ export default function LoginAdmin() {
       );
 
       if (response.status === 200) {
-        login(email, password);
+        login(response.data);
         navigate("/praises-admin");
-        localStorage.setItem("user", JSON.stringify(response.data));
       }
     } catch (err) {
       if (err.response?.status === 403) {

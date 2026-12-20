@@ -10,6 +10,7 @@ import { LuListEnd } from "react-icons/lu";
 import { getSongFile, loadSong, saveSong } from "../../services/songCache";
 import { loadSongFromTexts } from "../../services/songTextsCache";
 import ErrorDisplay from "../../components/ErrorDisplay";
+import { API_URL } from "../../config";
 
 export default function Praise() {
   const navigate = useNavigate();
@@ -100,7 +101,7 @@ export default function Praise() {
     });
 
     // Sem o conteúdo dos arquivos: cada arquivo é baixado só quando a aba dele é aberta.
-    fetch(`https://mccapi.up.railway.app/SongBookMap/${id}/Details`)
+    fetch(`${API_URL}/SongBookMap/${id}/Details`)
       .then((response) => {
         if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
         return response.json();

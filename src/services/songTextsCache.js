@@ -8,8 +8,9 @@
 
 import { run, withTimeout } from "./deviceDb";
 import { loadSongList } from "./songListCache";
+import { API_URL } from "../config";
 
-const API = "https://mccapi.up.railway.app";
+const API = API_URL;
 const KEY = "songTexts";
 
 // Bump when the shape of the saved texts changes; copies with another number are ignored.

@@ -1,0 +1,6 @@
+/**
+ * Address of the API. Production by default; to use another one (a local API, a test
+ * environment), set REACT_APP_API_URL when starting or building the site, for example:
+ *   REACT_APP_API_URL=http://localhost:5191 yarn start
+ */
+export const API_URL = (process.env.REACT_APP_API_URL || "https://mccapi.up.railway.app").replace(/\/+$/, "");

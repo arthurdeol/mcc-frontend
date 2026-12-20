@@ -16,8 +16,9 @@
 // Every function fails quietly: without IndexedDB the site works as before.
 
 import { run, withTimeout } from "./deviceDb";
+import { API_URL } from "../config";
 
-const API = "https://mccapi.up.railway.app";
+const API = API_URL;
 
 // Bump when the shape of a saved song changes; songs saved with another number are ignored.
 export const FORMAT_VERSION = 1;
