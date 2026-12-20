@@ -1,9 +1,9 @@
 import axios from "axios";
+import { API_URL } from "../config";
 
-const url = "https://mccapi.up.railway.app";
 
 const api = axios.create({
-  baseURL: url,
+  baseURL: API_URL,
 });
 
 /** The admin's login token, saved by the login page (localStorage "user"). */

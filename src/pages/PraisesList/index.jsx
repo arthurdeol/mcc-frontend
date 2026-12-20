@@ -10,6 +10,7 @@ import PraiseCard from "../../components/PraiseCard";
 import { IoArrowUp, IoArrowDown } from "react-icons/io5";
 import { loadSongList, saveSongList } from "../../services/songListCache";
 import { prefetchSongs } from "../../services/songCache";
+import { API_URL } from "../../config";
 
 const PraisesList = () => {
   const [showUpButton, setShowUpButton] = useState(false);
@@ -34,7 +35,7 @@ const PraisesList = () => {
   const [displayError, setDisplayError] = useState(false);
   const [praiseNotFound, setPraiseNotFound] = useState(false);
   // Summary: the list without the full lyrics/chords texts (about half the download).
-  const url = "https://mccapi.up.railway.app/SongBookMap/Summary";
+  const url = `${API_URL}/SongBookMap/Summary`;
 
   function naturalCompare(a, b) {
     let ax = [],

@@ -15,6 +15,7 @@ import Select from "@mui/material/Select";
 import MenuItem from "@mui/material/MenuItem";
 import Grid from "@mui/material/Grid";
 import TextField from "@mui/material/TextField";
+import { API_URL } from "../../../config";
 
 export default function HistoryPage() {
   const [rows, setRows] = useState([]);
@@ -27,7 +28,7 @@ export default function HistoryPage() {
 
   useEffect(() => {
     async function fetchData() {
-      const url = `https://mccapi.up.railway.app/log`;
+      const url = `${API_URL}/log`;
       const response = await fetch(url, { headers: authHeaders() });
       const data = await response.json();
       setRows(data);

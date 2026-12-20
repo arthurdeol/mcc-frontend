@@ -42,6 +42,7 @@ import {
   ButtonStyled,
   confirmModalStyle,
 } from "./styles";
+import { API_URL } from "../../../config";
 
 export default function PraiseSettings() {
   const navigate = useNavigate();
@@ -141,7 +142,7 @@ export default function PraiseSettings() {
 
   useEffect(() => {
     async function fetchData() {
-      const url = `https://mccapi.up.railway.app/SongBookMap/${praiseId}/Get`;
+      const url = `${API_URL}/SongBookMap/${praiseId}/Get`;
       const response = await fetch(url);
       const louvorData = await response.json();
       setLouvor(louvorData);
