@@ -8,8 +8,7 @@ import { PiListHeart, PiHandWaving } from "react-icons/pi";
 import { TbClockEdit } from "react-icons/tb";
 import { Container } from "./styles";
 import OpenYoutubeModal from "../OpenYoutubeModal";
-import InstallButton from "../InstallButton";
-import { OpenListButton, UseInAppButton } from "../SharedListInApp";
+import { OpenListButton } from "../SharedListInApp";
 
 const Header = ({
   louvor = {},
@@ -38,9 +37,7 @@ const Header = ({
           home === "adminHome" ? navigate("/praises-admin") : navigate("/")
         }
       />
-      {navPath === "/" && <InstallButton />}
       {navPath === "/" && <OpenListButton />}
-      {navPath.startsWith("/shared-praises-list/") && <UseInAppButton />}
       {navPath === "/" && (
         <div
           className="list-button"
