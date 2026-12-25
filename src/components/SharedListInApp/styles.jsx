@@ -1,5 +1,21 @@
 import styled from "styled-components";
 
+export const Button = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 45px;
+  padding: 0 12px;
+  margin-left: auto; /* next to the list button, on the right */
+  margin-right: 8px;
+  background: var(--color-background-white);
+  color: var(--color-dark-red);
+  border: 1px solid var(--color-dark-red-1);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  cursor: pointer;
+`;
+
 export const Message = styled.p`
   margin: 14px 0;
   font-size: 0.9rem;

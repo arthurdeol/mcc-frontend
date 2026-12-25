@@ -2,81 +2,15 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Modal from "@mui/material/Modal";
 import Box from "@mui/material/Box";
-import Snackbar from "@mui/material/Snackbar";
-import Alert from "@mui/material/Alert";
-import { LuListMusic, LuSmartphone } from "react-icons/lu";
+import { LuListMusic } from "react-icons/lu";
 import api from "../../services/api";
 import { listDateLabel } from "../../services/listDate";
-import { isAppleMobile, isInstalledApp } from "../../services/installApp";
-import {
-  lastSharedList,
-  sharedListIdFrom,
-  takeNewListId,
-} from "../../services/sharedListLink";
+import { isInstalledApp } from "../../services/installedApp";
+import { lastSharedList, sharedListIdFrom } from "../../services/sharedListLink";
 import { style, ButtonStyled, FooterFilter } from "../OpenYoutubeModal/styles";
-import { Button } from "../InstallButton/styles";
-import { LinkInput, ListOption, Lists, Message } from "./styles";
+import { Button, LinkInput, ListOption, Lists, Message } from "./styles";
 
 const titleStyle = { fontSize: "1.1rem" };
-
-/**
- * On a shared list in the iPhone's browser: copies its link, for "Open list" in the app.
- * (The iPhone has no way for a site to open its installed app.)
- */
-export function UseInAppButton() {
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const link = window.location.origin + window.location.pathname;
-
-  if (!isAppleMobile() || isInstalledApp()) return null;
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setFailed(true);
-    }
-  }
-
-  return (
-    <>
-      <Button type="button" onClick={copyLink}>
-        <LuSmartphone size={18} aria-hidden="true" />
-        Use in the app
-      </Button>
-
-      <Snackbar
-        open={copied}
-        autoHideDuration={6000}
-        onClose={(event, reason) => reason !== "clickaway" && setCopied(false)}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert severity="success" onClose={() => setCopied(false)}>
-          Copied! Now open MCC Praises and tap Open list.
-        </Alert>
-      </Snackbar>
-
-      <Modal open={failed} onClose={() => setFailed(false)} aria-labelledby="use-in-app-title">
-        <Box sx={style}>
-          <h2 id="use-in-app-title" style={titleStyle}>
-            Copy this link
-          </h2>
-          <LinkInput
-            aria-label="Link of this list"
-            readOnly
-            value={link}
-            onFocus={(e) => e.target.select()}
-          />
-          <Message>Then open MCC Praises and tap Open list.</Message>
-          <FooterFilter>
-            <ButtonStyled onClick={() => setFailed(false)}>Close</ButtonStyled>
-          </FooterFilter>
-        </Box>
-      </Modal>
-    </>
-  );
-}
 
 const headerOf = (list) =>
   [listDateLabel(list.listDate), list.church, list.userName].filter(Boolean).join(" - ");
@@ -86,8 +20,8 @@ const songsOf = ({ songCount, firstSongs }) =>
   }`;
 
 /**
- * Only in the installed app. On iPhone, a list link just copied opens at once; otherwise
- * (and on Android, where links already open in the app) shows the recent lists to choose.
+ * Only in the installed app: shows the recent shared lists to choose from. Mostly for the
+ * iPhone, where the link of a list always opens in the browser, never in the installed app.
  */
 export function OpenListButton() {
   const navigate = useNavigate();
@@ -101,14 +35,6 @@ export function OpenListButton() {
   const goTo = (id) => navigate(`/shared-praises-list/${id}`);
 
   async function handleClick() {
-    if (isAppleMobile()) {
-      try {
-        const id = takeNewListId(await navigator.clipboard.readText());
-        if (id) return goTo(id);
-      } catch {
-        // Not allowed to read what was copied: the lists below still work.
-      }
-    }
     setText("");
     setRecent(null);
     setOpen(true);

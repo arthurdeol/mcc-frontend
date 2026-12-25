@@ -1,6 +1,5 @@
-// Taking a shared list from a link to the app installed on an iPhone. There a link always
-// opens in Safari, never in the installed app, and the two don't share what they save.
-// So the person copies the link and the app opens the list from it.
+// Opening shared lists in the installed app, without the link: on iPhone a link always opens
+// in the browser, never in the installed app, and the two don't share what they save.
 
 import { listDateLabel } from "./listDate";
 
@@ -26,17 +25,4 @@ export function lastSharedList() {
   } catch {
     return null;
   }
-}
-
-const TAKEN_LINK = "takenListLink";
-
-/**
- * The id of the list in the copied text, only the first time: the text stays copied, and
- * without this the same list would open every time instead of the recent ones.
- */
-export function takeNewListId(copiedText) {
-  const id = sharedListIdFrom(copiedText);
-  if (!id || id === localStorage.getItem(TAKEN_LINK)) return null;
-  localStorage.setItem(TAKEN_LINK, id);
-  return id;
 }
