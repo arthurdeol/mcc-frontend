@@ -2,24 +2,29 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Modal from "@mui/material/Modal";
 import Box from "@mui/material/Box";
-import { LuClipboardPaste, LuListMusic, LuSmartphone } from "react-icons/lu";
+import Snackbar from "@mui/material/Snackbar";
+import Alert from "@mui/material/Alert";
+import { LuListMusic, LuSmartphone } from "react-icons/lu";
+import api from "../../services/api";
 import { isAppleMobile, isInstalledApp } from "../../services/installApp";
-import { lastSharedList, sharedListIdFrom } from "../../services/sharedListLink";
 import {
-  style,
-  ButtonStyled,
-  ButtonStyledRed,
-  FooterFilter,
-} from "../OpenYoutubeModal/styles";
-import { Button, Steps } from "../InstallButton/styles";
-import { LastList, LinkInput, Message, PasteButton } from "./styles";
+  lastSharedList,
+  sharedListIdFrom,
+  takeNewListId,
+} from "../../services/sharedListLink";
+import { style, ButtonStyled, FooterFilter } from "../OpenYoutubeModal/styles";
+import { Button } from "../InstallButton/styles";
+import { LinkInput, ListOption, Lists, Message } from "./styles";
 
 const titleStyle = { fontSize: "1.1rem" };
 
-/** On a shared list in the iPhone's browser: copies its link and tells how to open it in the app. */
+/**
+ * On a shared list in the iPhone's browser: copies its link, for "Open list" in the app.
+ * (The iPhone has no way for a site to open its installed app.)
+ */
 export function UseInAppButton() {
-  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const link = window.location.origin + window.location.pathname;
 
   if (!isAppleMobile() || isInstalledApp()) return null;
@@ -29,9 +34,8 @@ export function UseInAppButton() {
       await navigator.clipboard.writeText(link);
       setCopied(true);
     } catch {
-      setCopied(false);
+      setFailed(true);
     }
-    setOpen(true);
   }
 
   return (
@@ -41,35 +45,31 @@ export function UseInAppButton() {
         Use in the app
       </Button>
 
-      <Modal open={open} onClose={() => setOpen(false)} aria-labelledby="use-in-app-title">
+      <Snackbar
+        open={copied}
+        autoHideDuration={6000}
+        onClose={(event, reason) => reason !== "clickaway" && setCopied(false)}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert severity="success" onClose={() => setCopied(false)}>
+          Copied! Now open MCC Praises and tap Open list.
+        </Alert>
+      </Snackbar>
+
+      <Modal open={failed} onClose={() => setFailed(false)} aria-labelledby="use-in-app-title">
         <Box sx={style}>
           <h2 id="use-in-app-title" style={titleStyle}>
-            {copied ? "Link copied!" : "Copy this link"}
+            Copy this link
           </h2>
-          {!copied && (
-            <LinkInput
-              aria-label="Link of this list"
-              readOnly
-              value={link}
-              onFocus={(e) => e.target.select()}
-            />
-          )}
-          <Steps>
-            <li>
-              Open <strong>MCC Praises</strong> from your Home Screen.
-            </li>
-            <li>
-              Tap <strong>Open list</strong>, at the top.
-            </li>
-            <li>
-              Tap <strong>Paste link</strong>.
-            </li>
-          </Steps>
-          <Message>
-            Don't have the app yet? Tap the logo to go to the first page, then Install.
-          </Message>
+          <LinkInput
+            aria-label="Link of this list"
+            readOnly
+            value={link}
+            onFocus={(e) => e.target.select()}
+          />
+          <Message>Then open MCC Praises and tap Open list.</Message>
           <FooterFilter>
-            <ButtonStyledRed onClick={() => setOpen(false)}>Got it</ButtonStyledRed>
+            <ButtonStyled onClick={() => setFailed(false)}>Close</ButtonStyled>
           </FooterFilter>
         </Box>
       </Modal>
@@ -77,35 +77,47 @@ export function UseInAppButton() {
   );
 }
 
-/** In the app installed on an iPhone: opens a shared list from the link the person copied. */
+const dateOf = (list) => list.listDate?.substring(0, 10).replaceAll("-", "/");
+const headerOf = (list) =>
+  [dateOf(list), list.church, list.userName].filter(Boolean).join(" - ");
+const songsOf = ({ songCount, firstSongs }) =>
+  `${songCount} ${songCount === 1 ? "song" : "songs"}: ${firstSongs.join(", ")}${
+    songCount > firstSongs.length ? "..." : ""
+  }`;
+
+/**
+ * Only in the installed app. On iPhone, a list link just copied opens at once; otherwise
+ * (and on Android, where links already open in the app) shows the recent lists to choose.
+ */
 export function OpenListButton() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
+  const [recent, setRecent] = useState(null); // null: loading, false: could not load
   const [text, setText] = useState("");
 
-  if (!isAppleMobile() || !isInstalledApp()) return null;
+  if (!isInstalledApp()) return null;
 
   const last = lastSharedList();
   const goTo = (id) => navigate(`/shared-praises-list/${id}`);
 
-  function show() {
-    setError("");
-    setText("");
-    setOpen(true);
-  }
-
-  async function paste() {
-    let copied;
-    try {
-      copied = await navigator.clipboard.readText();
-    } catch {
-      setError("Could not read the copied link. Paste it in the box below.");
-      return;
+  async function handleClick() {
+    if (isAppleMobile()) {
+      try {
+        const id = takeNewListId(await navigator.clipboard.readText());
+        if (id) return goTo(id);
+      } catch {
+        // Not allowed to read what was copied: the lists below still work.
+      }
     }
-    const id = sharedListIdFrom(copied);
-    if (id) goTo(id);
-    else setError("The copied text has no list link. Copy the link in WhatsApp and try again.");
+    setText("");
+    setRecent(null);
+    setOpen(true);
+    try {
+      const { data } = await api.get("/SongBookMapList/Recent");
+      setRecent(Array.isArray(data) ? data.filter((list) => list.songCount > 0) : false);
+    } catch {
+      setRecent(false);
+    }
   }
 
   function handleText(event) {
@@ -116,7 +128,7 @@ export function OpenListButton() {
 
   return (
     <>
-      <Button type="button" onClick={show}>
+      <Button type="button" onClick={handleClick}>
         <LuListMusic size={18} aria-hidden="true" />
         Open list
       </Button>
@@ -126,32 +138,34 @@ export function OpenListButton() {
           <h2 id="open-list-title" style={titleStyle}>
             Open a shared list
           </h2>
-          <Message>
-            In WhatsApp, press and hold the link of the list and tap <strong>Copy</strong>.
-            Then come back here:
-          </Message>
-          <PasteButton type="button" onClick={paste}>
-            <LuClipboardPaste size={20} aria-hidden="true" />
-            Paste link
-          </PasteButton>
-          {error && (
-            <>
-              <Message role="alert" $error>
-                {error}
-              </Message>
-              <LinkInput
-                aria-label="Link of the list"
-                placeholder="Paste the link here"
-                value={text}
-                onChange={handleText}
-              />
-            </>
-          )}
           {last && (
-            <LastList type="button" onClick={() => goTo(last.id)}>
-              Last list opened{last.name && `: ${last.name}`}
-            </LastList>
+            <ListOption type="button" $highlight onClick={() => goTo(last.id)}>
+              <strong>Last list opened</strong>
+              {last.name && <span>{last.name}</span>}
+            </ListOption>
           )}
+          {recent === null && <Message>Loading recent lists...</Message>}
+          {recent === false && (
+            <Message role="alert">Could not load the recent lists. Check your internet.</Message>
+          )}
+          {recent && (
+            <Lists aria-label="Recent lists">
+              {recent.map((list) => (
+                <li key={list.songBookMapListId}>
+                  <ListOption type="button" onClick={() => goTo(list.songBookMapListId)}>
+                    <strong>{headerOf(list)}</strong>
+                    <span>{songsOf(list)}</span>
+                  </ListOption>
+                </li>
+              ))}
+            </Lists>
+          )}
+          <LinkInput
+            aria-label="Link of the list"
+            placeholder="Or paste the link here"
+            value={text}
+            onChange={handleText}
+          />
           <FooterFilter>
             <ButtonStyled onClick={() => setOpen(false)}>Cancel</ButtonStyled>
           </FooterFilter>

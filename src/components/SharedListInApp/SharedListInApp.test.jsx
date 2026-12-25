@@ -1,5 +1,6 @@
 import { render, screen, act, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Routes, Route, useParams } from "react-router-dom";
+import api from "../../services/api";
 import { OpenListButton, UseInAppButton } from ".";
 import { lastSharedList, rememberSharedList, sharedListIdFrom } from "../../services/sharedListLink";
 
@@ -15,7 +16,23 @@ const iPhone = ({ app }) => {
 };
 const clipboard = (readText, writeText) => setNavigator("clipboard", { readText, writeText });
 
+const RECENT = [
+  { songBookMapListId: "aaa-1", listDate: "2026-12-27T15:00:00", church: "", userName: "Ana", songCount: 4, firstSongs: ["One", "Two", "Three"] },
+  { songBookMapListId: "bbb-2", listDate: "2026-12-24T15:00:00", church: "", userName: "Rui", songCount: 1, firstSongs: ["Four"] },
+  { songBookMapListId: "ccc-3", listDate: "2026-12-23T15:00:00", church: "", userName: "Empty", songCount: 0, firstSongs: [] },
+];
+const realGet = api.get;
+let requests;
+const answerWith = (answer) => { api.get = (url) => { requests.push(url); return answer(); }; };
+
+beforeEach(() => {
+  requests = [];
+  answerWith(() => Promise.resolve({ data: RECENT }));
+});
+
 afterEach(() => {
+  api.get = realGet;
+  delete window.matchMedia;
   setNavigator("userAgent", realAgent);
   setNavigator("standalone", undefined);
   setNavigator("clipboard", undefined);
@@ -41,41 +58,68 @@ test("finds the list in a link or in the whole WhatsApp message", () => {
   expect(sharedListIdFrom(undefined)).toBeNull();
 });
 
-test("app on iPhone: opens the list from the copied link", async () => {
+test("app on iPhone: a copied link opens the list at once", async () => {
   iPhone({ app: true });
   clipboard(() => Promise.resolve(`1 - Song\n\n${LINK}`));
   renderApp();
   await click("Open list");
-  await click("Paste link");
   expect(screen.getByText(`list ${ID}`)).toBeInTheDocument();
+  expect(requests).toEqual([]);
 });
 
-test("copied text without a list link: says so and stays", async () => {
+test("the same copied link doesn't open again: shows the recent lists", async () => {
+  iPhone({ app: true });
+  clipboard(() => Promise.resolve(LINK));
+  const { unmount } = renderApp();
+  await click("Open list");
+  unmount();
+  renderApp();
+  await click("Open list");
+  expect(requests).toEqual(["/SongBookMapList/Recent"]);
+  await click(/2026\/12\/27 - Ana/);
+  expect(screen.getByText("list aaa-1")).toBeInTheDocument();
+});
+
+test("recent lists tell who, when and which songs; empty ones are left out", async () => {
   iPhone({ app: true });
   clipboard(() => Promise.resolve("hello"));
   renderApp();
   await click("Open list");
-  await click("Paste link");
-  expect(screen.getByRole("alert")).toHaveTextContent("no list link");
+  expect(screen.getByText("4 songs: One, Two, Three...")).toBeInTheDocument();
+  expect(screen.getByText("1 song: Four")).toBeInTheDocument();
+  expect(screen.queryByText(/Empty/)).toBeNull();
 });
 
-test("paste not allowed: the link can be put in the box", async () => {
+test("reading the copied text not allowed: lists and the box still work", async () => {
   iPhone({ app: true });
   clipboard(() => Promise.reject(new Error("NotAllowedError")));
   renderApp();
   await click("Open list");
-  await click("Paste link");
+  expect(screen.getByText("1 song: Four")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Link of the list"), { target: { value: LINK } });
   expect(screen.getByText(`list ${ID}`)).toBeInTheDocument();
 });
 
-test("opens the last list again without the link", async () => {
+test("without internet: says so, and the last list still opens", async () => {
   iPhone({ app: true });
+  clipboard(() => Promise.resolve(""));
+  answerWith(() => Promise.reject(new Error("Network Error")));
   rememberSharedList(ID, { church: "Toronto", listDate: "2026-12-27T00:00:00" });
   renderApp();
   await click("Open list");
-  await click("Last list opened: Toronto - 2026/12/27");
+  expect(screen.getByRole("alert")).toHaveTextContent("Check your internet");
+  await click(/Last list opened/);
   expect(screen.getByText(`list ${ID}`)).toBeInTheDocument();
+});
+
+test("app on Android: recent lists, without reading what was copied", async () => {
+  window.matchMedia = (query) => ({ matches: query === "(display-mode: standalone)" });
+  let reads = 0;
+  clipboard(() => { reads += 1; return Promise.resolve(LINK); });
+  renderApp();
+  await click("Open list");
+  expect(reads).toBe(0);
+  expect(screen.getByText("1 song: Four")).toBeInTheDocument();
 });
 
 test("an unreadable last list is ignored", () => {
@@ -83,7 +127,7 @@ test("an unreadable last list is ignored", () => {
   expect(lastSharedList()).toBeNull();
 });
 
-test("Safari on iPhone: copies the link and shows the steps", async () => {
+test("Safari on iPhone: copies the link, with only a short notice", async () => {
   iPhone({ app: false });
   const written = [];
   clipboard(null, (text) => { written.push(text); return Promise.resolve(); });
@@ -91,7 +135,8 @@ test("Safari on iPhone: copies the link and shows the steps", async () => {
   render(<UseInAppButton />);
   await click("Use in the app");
   expect(written).toEqual([`${window.location.origin}/shared-praises-list/${ID}`]);
-  expect(screen.getByText("Link copied!")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Copied!");
+  expect(screen.queryByRole("heading")).toBeNull();
   window.history.pushState({}, "", "/");
 });
 
@@ -107,7 +152,7 @@ test("each button only shows where it is useful", () => {
   const both = () => render(<MemoryRouter><OpenListButton /><UseInAppButton /></MemoryRouter>);
   const names = () => screen.queryAllByRole("button").map((b) => b.textContent.trim());
 
-  const other = both(); // Android and computers: nothing
+  const other = both(); // in a browser tab on Android or a computer: nothing
   expect(names()).toEqual([]);
   other.unmount();
   iPhone({ app: true });
