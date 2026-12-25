@@ -21,5 +21,5 @@ changes, also on a phone, before they go to `master` (the official site).
 
 `netlify.toml`, `[context.branch-deploy]`: builds the same site, then `dev-site/brand.js` changes
 the name and the icons, and `REACT_APP_DEV_SITE` shows the "DEV - real data" badge. Netlify
-publishes the branch only while it is allowed in Project configuration > Build & deploy >
+publishes the branch only while it is allowed in Project configuration > Developer settings >
 Branches and deploy contexts.
