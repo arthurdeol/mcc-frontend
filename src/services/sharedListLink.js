@@ -2,6 +2,8 @@
 // opens in Safari, never in the installed app, and the two don't share what they save.
 // So the person copies the link and the app opens the list from it.
 
+import { listDateLabel } from "./listDate";
+
 const LAST_LIST = "lastSharedList";
 
 /** The id of the shared list in a text (a link, or a whole WhatsApp message), or null. */
@@ -11,7 +13,7 @@ export function sharedListIdFrom(text) {
 
 /** Remembers the last shared list opened, so the app can open it again without the link. */
 export function rememberSharedList(id, list) {
-  const date = list?.listDate?.substring(0, 10).replaceAll("-", "/");
+  const date = listDateLabel(list?.listDate);
   const name = [list?.church, date].filter(Boolean).join(" - ");
   localStorage.setItem(LAST_LIST, JSON.stringify({ id, name }));
 }

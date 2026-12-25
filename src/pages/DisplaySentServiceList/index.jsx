@@ -6,6 +6,7 @@ import Header from "../../components/Header";
 import PraiseCard from "../../components/PraiseCard";
 import { prefetchSongs } from "../../services/songCache";
 import { loadSharedList, saveSharedList } from "../../services/sharedListCache";
+import { listDateLabel } from "../../services/listDate";
 import { rememberSharedList } from "../../services/sharedListLink";
 import ErrorDisplay from "../../components/ErrorDisplay";
 import CommentModal from "../../components/CommentModal";
@@ -77,7 +78,7 @@ export default function DisplaySentServiceList() {
     // eslint-disable-next-line
   }, [id]);
 
-  const newListDate = list.listDate?.substring(0, 10).replaceAll("-", "/");
+  const newListDate = listDateLabel(list.listDate);
 
   return (
     <ContainerSentList>
