@@ -25,3 +25,16 @@ export function lastSharedList() {
     return null;
   }
 }
+
+const TAKEN_LINK = "takenListLink";
+
+/**
+ * The id of the list in the copied text, only the first time: the text stays copied, and
+ * without this the same list would open every time instead of the recent ones.
+ */
+export function takeNewListId(copiedText) {
+  const id = sharedListIdFrom(copiedText);
+  if (!id || id === localStorage.getItem(TAKEN_LINK)) return null;
+  localStorage.setItem(TAKEN_LINK, id);
+  return id;
+}
