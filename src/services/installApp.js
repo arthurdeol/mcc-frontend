@@ -26,11 +26,11 @@ export function subscribe(listener) {
 }
 
 /** Opened from the home screen icon (not in a browser tab). */
-const isInstalledApp = () =>
+export const isInstalledApp = () =>
   window.navigator.standalone === true ||
   Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches);
 
-const isAppleMobile = () =>
+export const isAppleMobile = () =>
   /iPhone|iPad|iPod/.test(window.navigator.userAgent) ||
   // iPads introduce themselves as a Mac, but Macs have no touch screen.
   (/Macintosh/.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1);
