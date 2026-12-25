@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./styles/global.css";
+import "./services/installApp"; // early: hears that the site can be installed
 import App from "./App";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
 import { syncSongTexts } from "./services/songTextsCache";
