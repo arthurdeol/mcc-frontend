@@ -6,6 +6,7 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import { LuListMusic, LuSmartphone } from "react-icons/lu";
 import api from "../../services/api";
+import { listDateLabel } from "../../services/listDate";
 import { isAppleMobile, isInstalledApp } from "../../services/installApp";
 import {
   lastSharedList,
@@ -77,9 +78,8 @@ export function UseInAppButton() {
   );
 }
 
-const dateOf = (list) => list.listDate?.substring(0, 10).replaceAll("-", "/");
 const headerOf = (list) =>
-  [dateOf(list), list.church, list.userName].filter(Boolean).join(" - ");
+  [listDateLabel(list.listDate), list.church, list.userName].filter(Boolean).join(" - ");
 const songsOf = ({ songCount, firstSongs }) =>
   `${songCount} ${songCount === 1 ? "song" : "songs"}: ${firstSongs.join(", ")}${
     songCount > firstSongs.length ? "..." : ""
