@@ -9,6 +9,7 @@ import { TbClockEdit } from "react-icons/tb";
 import { Container } from "./styles";
 import OpenYoutubeModal from "../OpenYoutubeModal";
 import InstallButton from "../InstallButton";
+import { OpenListButton, UseInAppButton } from "../SharedListInApp";
 
 const Header = ({
   louvor = {},
@@ -38,6 +39,8 @@ const Header = ({
         }
       />
       {navPath === "/" && <InstallButton />}
+      {navPath === "/" && <OpenListButton />}
+      {navPath.startsWith("/shared-praises-list/") && <UseInAppButton />}
       {navPath === "/" && (
         <div
           className="list-button"

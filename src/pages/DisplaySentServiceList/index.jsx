@@ -6,6 +6,7 @@ import Header from "../../components/Header";
 import PraiseCard from "../../components/PraiseCard";
 import { prefetchSongs } from "../../services/songCache";
 import { loadSharedList, saveSharedList } from "../../services/sharedListCache";
+import { rememberSharedList } from "../../services/sharedListLink";
 import ErrorDisplay from "../../components/ErrorDisplay";
 import CommentModal from "../../components/CommentModal";
 
@@ -26,6 +27,7 @@ export default function DisplaySentServiceList() {
       setPraises(listData.songs || []);
       setDisplayError(false);
       localStorage.setItem("sentServiceListId", id);
+      rememberSharedList(id, listData);
     }
 
     // Cache no aparelho (IndexedDB): mostra a lista salva na hora e, ao mesmo tempo,
