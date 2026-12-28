@@ -56,6 +56,7 @@ export default function SlidesField({ value, onChange, lyrics, heading }) {
           <Typography sx={title} component="h2">Slides:</Typography>
           <Help>
             A blank line starts a new slide. Write the chorus again wherever it comes back.
+            Lines like Chorus or Sing 2x show in yellow, and so does anything in [brackets].
           </Help>
           {lyrics && (
             <Drafts>

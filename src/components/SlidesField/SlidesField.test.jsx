@@ -15,10 +15,10 @@ test("starts from the lyrics, with or without the chorus coming back", () => {
   render(<Editor />);
   expect(screen.getByText(/the lyrics are projected/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Start from the lyrics" }));
-  expect(text()).toBe("One\n\nRefrain\n\nTwo");
+  expect(text()).toBe("One\n\nChorus\nRefrain\n\nTwo");
   window.confirm = () => true;
   fireEvent.click(screen.getByRole("button", { name: /chorus after each verse/ }));
-  expect(text()).toBe("One\n\nRefrain\n\nTwo\n\nRefrain");
+  expect(text()).toBe("One\n\nChorus\nRefrain\n\nTwo\n\nChorus\nRefrain");
   expect(screen.getAllByRole("listitem")).toHaveLength(4);
 });
 

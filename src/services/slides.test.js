@@ -1,4 +1,4 @@
-import { draftFromLyrics, hasChorus, slidesFromText, slidesOfSong } from "./slides";
+import { draftFromLyrics, hasChorus, piecesOf, slidesFromText, slidesOfSong } from "./slides";
 
 const LYRICS = [
   "[intro]", "Verse one", "[%%]",
@@ -7,15 +7,17 @@ const LYRICS = [
   "[final]", "Ending", "[%%]", "[b]Repeat song",
 ].join("\r\n");
 
-test("the lyrics become slides without the marks and the instructions to who plays", () => {
+const CHORUS = "Chorus (2x in the end) (2x)\nChorus a\nChorus b";
+
+test("the lyrics become slides, with the instructions to who sings on their own line", () => {
   expect(draftFromLyrics(LYRICS)).toBe(
-    "Verse one\n\nChorus a\nChorus b (2x)\n\nW: Verse two\nM: (answer)\n\nEnding"
+    `Verse one\n\n${CHORUS}\n\nW: Verse two\nM: (answer)\n\nFinal\nEnding`
   );
 });
 
 test("the chorus can come back after each verse, but not after the ending", () => {
   expect(draftFromLyrics(LYRICS, { chorusAfterVerses: true })).toBe(
-    "Verse one\n\nChorus a\nChorus b (2x)\n\nW: Verse two\nM: (answer)\n\nChorus a\nChorus b (2x)\n\nEnding"
+    `Verse one\n\n${CHORUS}\n\nW: Verse two\nM: (answer)\n\n${CHORUS}\n\nFinal\nEnding`
   );
   expect(hasChorus(LYRICS)).toBe(true);
   expect(hasChorus("Verse\n[%%]\nOther")).toBe(false);
@@ -23,8 +25,35 @@ test("the chorus can come back after each verse, but not after the ending", () =
 
 test("the chorus mark alone before the separator is the title of the next block", () => {
   expect(draftFromLyrics("One\n[%%]\n[chorus]\n[%%]\nRefrain\n[%%]\nTwo", { chorusAfterVerses: true })).toBe(
-    "One\n\nRefrain\n\nTwo\n\nRefrain"
+    "One\n\nChorus\nRefrain\n\nTwo\n\nChorus\nRefrain"
   );
+});
+
+test("a repeat is announced before it, or marked where it ends when more is sung after it", () => {
+  expect(draftFromLyrics("[.2]A\n[.2][@]B")).toBe("Sing 2x\nA\nB");
+  expect(draftFromLyrics("Once\n[.3]A\n[.3][@]B")).toBe("Once\nSing 3x\nA\nB");
+  expect(draftFromLyrics("[.2][@]A\nB")).toBe("A (2x)\nB");
+  expect(draftFromLyrics("A   } 2x")).toBe("A (2x)");
+});
+
+test("a repeat too long for one slide comes again in full", () => {
+  const lines = Array.from({ length: 10 }, (_, i) => `L${i}`);
+  const [one, two] = [lines.slice(0, 5).join("\n"), lines.slice(5).join("\n")];
+  const repeated = lines.map((line, i) => `[.2]${i ? "" : "[@]"}${line}`).join("\n");
+  expect(draftFromLyrics(repeated)).toBe([one, two, one, two].join("\n\n"));
+  expect(draftFromLyrics(`${lines.join("\n")}\n[.2]A\n[.2][@]B`)).toBe([one, two, "Sing 2x\nA\nB"].join("\n\n"));
+});
+
+test("which parts of a line are instructions", () => {
+  const yellow = (line) => piecesOf(line).filter((p) => p.instruction).map((p) => p.text.trim());
+  for (const line of ["Chorus", "SING 2X", "Sing chorus 2x", "Chorus (final 2x)", "Final", "Verse 2", "(3x)", "Repeat"]) {
+    expect(yellow(line)).toEqual([line]);
+  }
+  expect(piecesOf("[Only women]")).toEqual([{ text: "Only women", instruction: true }]);
+  expect(yellow("M: We praise You (2x)")).toEqual(["M:", "(2x)"]);
+  for (const line of ["Sing to the Lord", "All my need.", "Repeat the sounding joy", "Men of faith rise up"]) {
+    expect(yellow(line)).toEqual([]);
+  }
 });
 
 test("a long block of the lyrics is split, one written by hand is not", () => {

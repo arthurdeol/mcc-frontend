@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import styled from "styled-components";
+import { piecesOf } from "../../services/slides";
+
+const YELLOW = "#ffd352"; // the title and the instructions; what is sung is white
 
 // Every measure is relative to the slide itself (cqw/cqh), so the projector and the small
 // previews show exactly the same thing.
@@ -10,9 +13,11 @@ const Frame = styled.div`
   overflow: hidden;
   container-type: size;
   background: #000000;
-  color: #ffe83b;
-  font-weight: 800;
-  font-family: Nunito, Arial, sans-serif;
+  color: #ffffff;
+  font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-shadow: 0.2cqh 0.3cqh 0.5cqh rgba(0, 0, 0, 0.7);
 
   img {
     position: absolute;
@@ -24,18 +29,28 @@ const Frame = styled.div`
   }
 `;
 
+// Height of the letters, % of the slide; smaller only when it has to fit.
+const TITLE_SIZE = 5.2;
+const TEXT_SIZE = 5.6;
+const LINE_HEIGHT = 1.42;
+const LETTER = 0.62; // average width of a capital letter, for its height
+const WIDE_LETTER = 0.7; // the title is on one line, so it counts with the widest ones
+const LONG_LINE = 45; // letters; a longer line breaks in two
+
 const Text = styled.div`
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 0 4cqw;
-  text-align: center;
+  padding: 0 5cqw;
+  text-align: left; /* the block is in the middle, its lines start together */
   text-wrap: balance; /* a line that breaks never leaves one word alone */
-  line-height: 1.32;
-  text-shadow: 0 0.2cqh 1.2cqh rgba(0, 0, 0, 0.85);
+  line-height: ${LINE_HEIGHT};
+
+  .instruction {
+    color: ${YELLOW};
+  }
 `;
 
 // The church's picture, used unless another one is chosen: with a bar on top for the title,
@@ -52,21 +67,17 @@ const Bar = styled.div`
   padding: 0 6cqw; /* the trumpets are on the left */
   line-height: ${BAR}cqh;
   text-align: center;
+  color: ${YELLOW};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 `;
 
-// Height of the letters, % of the slide; smaller only when it has to fit.
-const TITLE_SIZE = 7.2;
-const TEXT_SIZE = 6.5;
-const LONG_LINE = 42; // letters; a longer line breaks in two
-
 /** The text size, smaller if needed to fit in `height` % of the slide: by the lines and the longest one. */
 export function fontSizeFor(lines, height = 100) {
   const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / LONG_LINE)), 0);
   const longest = Math.min(LONG_LINE, Math.max(1, ...lines.map((line) => line.length)));
-  return `min(${TEXT_SIZE}cqh, ${((0.88 * height) / (rows * 1.32)).toFixed(2)}cqh, ${(92 / (longest * 0.58)).toFixed(2)}cqw)`;
+  return `min(${TEXT_SIZE}cqh, ${((0.88 * height) / (rows * LINE_HEIGHT)).toFixed(2)}cqh, ${(90 / (longest * LETTER)).toFixed(2)}cqw)`;
 }
 
 /** The address of a picture kept as a Blob, while it is on the screen. */
@@ -108,15 +119,23 @@ export default function Slide({ slide, imageUrl = null, dim = 0, black = false }
         </>
       )}
       {heading && (
-        <Bar style={{ fontSize: `min(${TITLE_SIZE}cqh, ${(88 / (heading.length * 0.58)).toFixed(2)}cqw)` }}>
+        <Bar style={{ fontSize: `min(${TITLE_SIZE}cqh, ${(88 / (heading.length * WIDE_LETTER)).toFixed(2)}cqw)` }}>
           {heading}
         </Bar>
       )}
       {lines.length > 0 && (
         <Text style={{ top: `${bar}%`, fontSize: fontSizeFor(lines, 100 - bar) }}>
-          {lines.map((line, i) => (
-            <div key={i}>{line}</div>
-          ))}
+          <div>
+            {lines.map((line, i) => (
+              <div key={i}>
+                {piecesOf(line).map(({ text, instruction }) => (
+                  <span key={text} className={instruction ? "instruction" : undefined}>
+                    {text}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </Text>
       )}
     </Frame>
