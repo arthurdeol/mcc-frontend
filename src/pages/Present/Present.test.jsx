@@ -59,9 +59,11 @@ test("the projector follows the control window through every song", async () => 
   for (let i = 0; i < 6; i++) {
     // jsdom has one window for both pages, so the key is sent to the control page only.
     await act(async () => { fireEvent.click(control.getByRole("button", { name: "Next" })); });
-    seen.push(projector.queryByText(/Lyrics|Second|Own|Third|Not this/)?.textContent);
+    const shown = projector.queryAllByText(/Lyrics|Second|Own|Third|Not this/);
+    seen.push(shown.map((element) => element.textContent).join(" | "));
   }
-  expect(seen).toEqual(["Lyrics one", "Lyrics two", "Second", "Own slide", "Third", "Third"]);
+  // The song's title stays in the bar on top of its slides.
+  expect(seen).toEqual(["Lyrics one", "Lyrics two", "Second", "Second | Own slide", "Third", "Third"]);
   expect(control.getByRole("button", { name: "Next" })).toBeDisabled();
 });
 

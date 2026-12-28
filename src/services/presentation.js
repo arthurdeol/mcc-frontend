@@ -1,20 +1,26 @@
 import api from "./api";
 import { loadSharedList, saveSharedList } from "./sharedListCache";
 import { loadSongFromTexts } from "./songTextsCache";
+import { loadSong as loadSavedSong, saveSong } from "./songCache";
 import { run, withTimeout } from "./deviceDb";
 
-/** The song from the API or, without internet, from the texts kept on the device. */
+// A bad connection must not hold the service: after this, what is on the device is used.
+const WAIT = { timeout: 10000 };
+
+/** The song from the API (kept for next time) or, without internet, from the device. */
 async function loadSong(id) {
   try {
-    return (await api.get(`/SongBookMap/${id}/Details`)).data;
+    const { data } = await api.get(`/SongBookMap/${id}/Details`, WAIT);
+    saveSong(id, data);
+    return data;
   } catch {
-    return loadSongFromTexts(id);
+    return (await loadSavedSong(id)) || loadSongFromTexts(id);
   }
 }
 
 async function songsOfList(id) {
   try {
-    const { data } = await api.get(`/SongBookMapList/${id}`);
+    const { data } = await api.get(`/SongBookMapList/${id}`, WAIT);
     saveSharedList(id, data);
     return data.songs.map((item) => item.song);
   } catch {
@@ -86,7 +92,7 @@ export async function openProjector() {
 
 // ---------------------------------------------------------------- background image
 
-// Kept on this computer only (IndexedDB), for the next services.
+// A picture chosen in place of the church's. Kept on this computer only (IndexedDB), for the next services.
 const BACKGROUND = "presentBackground";
 export const NO_BACKGROUND = { image: null, dim: 0.5 };
 const MAX_SIDE = 1920;

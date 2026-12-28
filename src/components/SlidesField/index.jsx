@@ -40,7 +40,7 @@ const Previews = styled.ol`
 `;
 
 /** Editor of the text projected in the service, with every slide as it will look. */
-export default function SlidesField({ value, onChange, lyrics }) {
+export default function SlidesField({ value, onChange, lyrics, heading }) {
   const slides = slidesFromText(value.trim() ? value : draftFromLyrics(lyrics));
 
   function startFrom(options) {
@@ -83,7 +83,7 @@ export default function SlidesField({ value, onChange, lyrics }) {
             </Typography>
             <Previews>
               {slides.map((lines, i) => (
-                <li key={i}><Slide slide={{ lines }} /></li>
+                <li key={i}><Slide slide={{ heading, lines }} /></li>
               ))}
             </Previews>
           </div>

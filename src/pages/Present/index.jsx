@@ -162,7 +162,7 @@ export default function Present() {
           {notice || (projector ? "Projector window open" : "Projector window not open")}
         </span>
         <Action type="button" onClick={() => fileInput.current.click()}>
-          {background.image ? "Change background" : "Background image"}
+          {background.image ? "Change image" : "Use another image"}
         </Action>
         <input
           ref={fileInput}
@@ -191,7 +191,7 @@ export default function Present() {
               />
             </label>
             <Action type="button" onClick={() => changeBackground({ ...background, image: null })}>
-              Remove background
+              Back to the church image
             </Action>
           </>
         )}
@@ -203,7 +203,7 @@ export default function Present() {
 
       <ol className="songs" aria-label="Songs">
         {songs.map((song, i) => {
-          const [{ title, number }, ...rest] = slidesOfSong(song);
+          const [{ heading }, ...rest] = slidesOfSong(song);
           return (
             <li key={`${song.songBookMapId}-${i}`}>
               <SongOption
@@ -211,7 +211,7 @@ export default function Present() {
                 $current={i === current.songIndex}
                 onClick={() => setPosition(firstOf(i))}
               >
-                {i + 1}. {[number, title].filter(Boolean).join(" - ")}
+                {i + 1}. {heading}
                 {rest.length === 0 && <small>No text: only the title shows</small>}
               </SongOption>
             </li>
