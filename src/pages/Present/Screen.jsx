@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import Slide, { useImageUrl } from "../../components/Slide";
-import { NO_BACKGROUND, actionOfKey, openChannel } from "../../services/presentation";
+import {
+  NO_BACKGROUND,
+  actionOfKey,
+  greetOpener,
+  onFullScreenAsked,
+  openChannel,
+} from "../../services/presentation";
 
 const Full = styled.div`
   position: fixed;
@@ -24,6 +30,9 @@ const Hint = styled.p`
   text-align: center;
 `;
 
+const isFull = () => Boolean(document.fullscreenElement);
+const goFullScreen = () => document.documentElement.requestFullscreen?.()?.catch(() => {});
+
 /** The projector's window: only the slide. Everything comes from the control window. */
 export default function Screen() {
   const [shown, setShown] = useState({ slide: null, black: false });
@@ -34,21 +43,33 @@ export default function Screen() {
 
   useEffect(() => {
     document.title = "MCC Praises - Projector";
+    let wasFull = false; // after Esc, the keys do not bring the full screen back
+    const greet = () => {
+      greetOpener();
+      opened.send({ type: "hello", full: isFull() });
+    };
     const opened = openChannel((message) => {
       if (message.type === "show") setShown({ slide: message.slide, black: message.black });
       if (message.type === "background") setBackground(message.background);
-      if (message.type === "ping") opened.send({ type: "hello" });
+      if (message.type === "ping") greet();
+      if (message.type === "close") window.close();
     });
     channel.current = opened;
-    opened.send({ type: "hello" });
+    greet();
+    const stopAsking = onFullScreenAsked(goFullScreen);
 
     const onKey = (event) => {
       const action = actionOfKey(event);
       if (!action) return;
       event.preventDefault();
+      if (!wasFull) goFullScreen();
       opened.send({ type: "key", action });
     };
-    const onFullScreen = () => setFullScreen(Boolean(document.fullscreenElement));
+    const onFullScreen = () => {
+      wasFull = true;
+      setFullScreen(isFull());
+      opened.send({ type: "hello", full: isFull() });
+    };
     const onLeave = () => opened.send({ type: "bye" });
     window.addEventListener("keydown", onKey);
     window.addEventListener("pagehide", onLeave);
@@ -57,6 +78,7 @@ export default function Screen() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pagehide", onLeave);
       document.removeEventListener("fullscreenchange", onFullScreen);
+      stopAsking();
       onLeave();
       opened.close();
     };
@@ -75,10 +97,10 @@ export default function Screen() {
   return (
     <Full
       $fullScreen={fullScreen}
-      onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
+      onClick={goFullScreen}
     >
       <Slide slide={shown.slide} black={shown.black} imageUrl={imageUrl} dim={background.dim} />
-      {!fullScreen && <Hint>Move this window to the projector, then click it for full screen.</Hint>}
+      {!fullScreen && <Hint>On the projector? Click here for full screen. If not, move this window there first.</Hint>}
     </Full>
   );
 }

@@ -47,8 +47,8 @@ export async function loadSongs(params) {
 
 /**
  * Between the control window and the projector window, both of this browser. The control
- * window sends what to show; the projector sends "hello" (opened), "bye" and the keys
- * pressed on it. Never null: without support in the browser, sends nothing.
+ * window sends what to show, and "close"; the projector sends "hello" (opened, and if it is in
+ * full screen), "bye" and the keys pressed on it. Never null: without support in the browser, sends nothing.
  */
 export function openChannel(onMessage) {
   if (typeof BroadcastChannel === "undefined") return { send() {}, close() {} };
@@ -70,6 +70,52 @@ export function actionOfKey(event) {
   return null;
 }
 
+const FULL_SCREEN = "mcc-full-screen";
+const PROJECTOR = "mcc-projector";
+let projectorWindow = null;
+
+export const isProjectorOpen = () => Boolean(projectorWindow && !projectorWindow.closed);
+
+/** In the projector window: tells the window that opened it where it is, also after a reload. */
+export function greetOpener() {
+  window.opener?.postMessage(PROJECTOR, window.location.origin);
+}
+
+/** In the control window: keeps the projector window that greets it. Returns how to stop. */
+export function findProjector() {
+  const onMessage = ({ origin, data, source }) => {
+    if (origin === window.location.origin && data === PROJECTOR) projectorWindow = source;
+  };
+  window.addEventListener("message", onMessage);
+  return () => window.removeEventListener("message", onMessage);
+}
+
+/**
+ * Asks the projector window to fill its screen. A browser allows it only from a click or key, and
+ * one click is worth one thing: the one that opens the window cannot also do this. So this must be
+ * called from another click, which Chrome and Edge let this window hand over ("delegate").
+ */
+export function askFullScreen() {
+  if (!isProjectorOpen()) return;
+  try {
+    projectorWindow.postMessage(FULL_SCREEN, {
+      targetOrigin: window.location.origin,
+      delegate: "fullscreen",
+    });
+  } catch {
+    // No click to hand over: the projector window still has its own hint.
+  }
+}
+
+/** In the projector window: when the control window asks for full screen. Returns how to stop. */
+export function onFullScreenAsked(goFullScreen) {
+  const onMessage = ({ origin, data }) => {
+    if (origin === window.location.origin && data === FULL_SCREEN) goFullScreen();
+  };
+  window.addEventListener("message", onMessage);
+  return () => window.removeEventListener("message", onMessage);
+}
+
 /**
  * Opens the projector window, on the second screen when the browser can tell where it is
  * (Chrome and Edge ask for permission). False when the browser blocked it.
@@ -81,13 +127,16 @@ export async function openProjector() {
       const { screens, currentScreen } = await window.getScreenDetails();
       const other = screens.find((screen) => screen !== currentScreen);
       if (other) {
-        place = `left=${other.availLeft},top=${other.availTop},width=${other.availWidth},height=${other.availHeight}`;
+        // Not the whole screen: from that size, Chrome leaves a black border in full screen.
+        const [width, height] = [other.availWidth - 40, other.availHeight - 40];
+        place = `left=${other.availLeft + 20},top=${other.availTop + 20},width=${width},height=${height}`;
       }
     }
   } catch {
     // Not allowed: opens here, to be dragged to the projector.
   }
-  return Boolean(window.open("/present/screen", "mcc-projector", `popup,${place}`));
+  projectorWindow = window.open("/present/screen", PROJECTOR, `popup,${place}`);
+  return Boolean(projectorWindow);
 }
 
 // ---------------------------------------------------------------- background image

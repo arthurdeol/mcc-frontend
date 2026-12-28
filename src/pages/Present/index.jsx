@@ -4,6 +4,8 @@ import Slide, { useImageUrl } from "../../components/Slide";
 import {
   NO_BACKGROUND,
   actionOfKey,
+  askFullScreen,
+  findProjector,
   loadBackground,
   loadSongs,
   openChannel,
@@ -14,6 +16,12 @@ import {
 import { slidesOfSong, titleOf } from "../../services/slides";
 import { Action, Box, Page, SongOption, Thumb } from "./styles";
 
+const STATUS = {
+  closed: "The slides are not open on the projector",
+  window: "Slides open. The first click or arrow key puts them in full screen",
+  left: "Slides open, not in full screen",
+  full: "Slides in full screen",
+};
 const POSITION = "presentPosition"; // reloading the page goes on from the same slide
 
 function savedPosition(source) {
@@ -35,7 +43,8 @@ export default function Present() {
   const [position, setPosition] = useState(() => savedPosition(source));
   const [black, setBlack] = useState(false);
   const [background, setBackground] = useState(NO_BACKGROUND);
-  const [projector, setProjector] = useState(false);
+  const [projector, setProjector] = useState(false); // false, "window", "full" or "left" (after an Esc)
+  const wasFull = useRef(false);
   const [notice, setNotice] = useState("");
   const channel = useRef(null);
   const fileInput = useRef(null);
@@ -58,6 +67,12 @@ export default function Present() {
   const at = Math.min(position, Math.max(0, deck.length - 1));
   const current = deck[at];
   const next = deck[at + 1];
+
+  // The first move after the window opens also puts it in full screen (see askFullScreen).
+  // Not again after an Esc on it: then the button does it.
+  const fillScreen = useCallback(() => {
+    if (!wasFull.current) askFullScreen();
+  }, []);
 
   const act = useCallback(
     (action) => {
@@ -83,29 +98,36 @@ export default function Present() {
   useEffect(() => {
     const opened = openChannel((message) => {
       if (message.type === "hello") {
-        setProjector(true);
+        if (message.full) wasFull.current = true;
+        setProjector(message.full ? "full" : wasFull.current ? "left" : "window");
         setNotice("");
         opened.send(latest.current.background);
         opened.send(latest.current.show);
       }
-      if (message.type === "bye") setProjector(false);
+      if (message.type === "bye") {
+        setProjector(false);
+        wasFull.current = false;
+      }
       if (message.type === "key") latest.current.act(message.action);
     });
     channel.current = opened;
+    const stopFinding = findProjector();
     opened.send({ type: "ping" }); // a projector window left open from before
 
     const onKey = (event) => {
       const action = actionOfKey(event);
       if (!action) return;
       event.preventDefault();
+      fillScreen();
       latest.current.act(action);
     };
     window.addEventListener("keydown", onKey);
     return () => {
+      stopFinding();
       window.removeEventListener("keydown", onKey);
       opened.close();
     };
-  }, []);
+  }, [fillScreen]);
 
   useEffect(() => channel.current?.send(latest.current.show), [current, black]);
   useEffect(() => channel.current?.send(latest.current.background), [background]);
@@ -143,23 +165,39 @@ export default function Present() {
           <span className="status" role="status">
             {songs === null ? "Loading songs..." : "No songs to present. Check your internet or the list."}
           </span>
-          <Action type="button" onClick={() => navigate(-1)}>Close</Action>
+          <Action type="button" onClick={() => navigate(-1)}>Back</Action>
         </div>
       </Page>
     );
   }
 
   const firstOf = (songIndex) => deck.findIndex((entry) => entry.songIndex === songIndex);
+  const move = (action) => {
+    fillScreen();
+    act(action);
+  };
+  const goTo = (slide) => {
+    fillScreen();
+    setPosition(slide);
+  };
   const look = { imageUrl, dim: background.dim };
 
   return (
     <Page>
       <div className="bar">
-        <Action type="button" $main={!projector} onClick={handleOpenProjector}>
-          Open projector window
-        </Action>
+        {!projector && (
+          <Action type="button" $main onClick={handleOpenProjector}>Open slides</Action>
+        )}
+        {projector && projector !== "full" && (
+          <Action type="button" $main onClick={askFullScreen}>Full screen</Action>
+        )}
+        {projector && (
+          <Action type="button" onClick={() => channel.current.send({ type: "close" })}>
+            Close slides
+          </Action>
+        )}
         <span className="status" role="status">
-          {notice || (projector ? "Projector window open" : "Projector window not open")}
+          {notice || STATUS[projector || "closed"]}
         </span>
         <Action type="button" onClick={() => fileInput.current.click()}>
           {background.image ? "Change image" : "Use another image"}
@@ -198,7 +236,7 @@ export default function Present() {
         <Action type="button" aria-pressed={black} $main={black} onClick={() => act("black")}>
           Black screen (B)
         </Action>
-        <Action type="button" onClick={() => navigate(-1)}>Close</Action>
+        <Action type="button" onClick={() => navigate(-1)}>Back</Action>
       </div>
 
       <ol className="songs" aria-label="Songs">
@@ -210,7 +248,7 @@ export default function Present() {
               <SongOption
                 type="button"
                 $current={i === current.songIndex}
-                onClick={() => setPosition(firstOf(i))}
+                onClick={() => goTo(firstOf(i))}
               >
                 {i + 1}. {[number, title].filter(Boolean).join(" - ")}
                 {lines.length === 0 && <small>No text: only the title shows</small>}
@@ -226,8 +264,8 @@ export default function Present() {
             <h2>{black ? "Black screen (press B to show the slide)" : "Now"}</h2>
             <Box><Slide slide={current.slide} black={black} {...look} /></Box>
             <div className="moves">
-              <Action type="button" disabled={at === 0} onClick={() => act("previous")}>Previous</Action>
-              <Action type="button" $main disabled={!next} onClick={() => act("next")}>Next</Action>
+              <Action type="button" disabled={at === 0} onClick={() => move("previous")}>Previous</Action>
+              <Action type="button" $main disabled={!next} onClick={() => move("next")}>Next</Action>
             </div>
           </div>
           <div>
@@ -244,7 +282,7 @@ export default function Present() {
                   aria-label={`Slide ${i - firstOf(current.songIndex) + 1}`}
                   aria-current={i === at}
                   $current={i === at}
-                  onClick={() => setPosition(i)}
+                  onClick={() => goTo(i)}
                 >
                   <Slide slide={entry.slide} {...look} />
                 </Thumb>
