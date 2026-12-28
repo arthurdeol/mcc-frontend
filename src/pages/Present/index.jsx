@@ -11,7 +11,7 @@ import {
   readImage,
   saveBackground,
 } from "../../services/presentation";
-import { slidesOfSong } from "../../services/slides";
+import { slidesOfSong, titleOf } from "../../services/slides";
 import { Action, Box, Page, SongOption, Thumb } from "./styles";
 
 const POSITION = "presentPosition"; // reloading the page goes on from the same slide
@@ -203,7 +203,8 @@ export default function Present() {
 
       <ol className="songs" aria-label="Songs">
         {songs.map((song, i) => {
-          const [{ heading, lines }] = slidesOfSong(song);
+          const { number, title } = titleOf(song);
+          const [{ lines }] = slidesOfSong(song);
           return (
             <li key={`${song.songBookMapId}-${i}`}>
               <SongOption
@@ -211,7 +212,7 @@ export default function Present() {
                 $current={i === current.songIndex}
                 onClick={() => setPosition(firstOf(i))}
               >
-                {i + 1}. {heading}
+                {i + 1}. {[number, title].filter(Boolean).join(" - ")}
                 {lines.length === 0 && <small>No text: only the title shows</small>}
               </SongOption>
             </li>

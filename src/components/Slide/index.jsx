@@ -10,7 +10,8 @@ const Frame = styled.div`
   overflow: hidden;
   container-type: size;
   background: #000000;
-  color: #ffffff;
+  color: #ffe83b;
+  font-weight: 800;
   font-family: Nunito, Arial, sans-serif;
 
   img {
@@ -33,8 +34,6 @@ const Text = styled.div`
   padding: 0 4cqw;
   text-align: center;
   text-wrap: balance; /* a line that breaks never leaves one word alone */
-  color: #ffe83b;
-  font-weight: 700;
   line-height: 1.32;
   text-shadow: 0 0.2cqh 1.2cqh rgba(0, 0, 0, 0.85);
 `;
@@ -53,20 +52,21 @@ const Bar = styled.div`
   padding: 0 6cqw; /* the trumpets are on the left */
   line-height: ${BAR}cqh;
   text-align: center;
-  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 `;
 
-const TEXT_SIZE = 6.5; // height of the letters, % of the slide; smaller only when it has to fit
+// Height of the letters, % of the slide; smaller only when it has to fit.
+const TITLE_SIZE = 7.2;
+const TEXT_SIZE = 6.5;
 const LONG_LINE = 42; // letters; a longer line breaks in two
 
 /** The text size, smaller if needed to fit in `height` % of the slide: by the lines and the longest one. */
 export function fontSizeFor(lines, height = 100) {
   const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / LONG_LINE)), 0);
   const longest = Math.min(LONG_LINE, Math.max(1, ...lines.map((line) => line.length)));
-  return `min(${TEXT_SIZE}cqh, ${((0.88 * height) / (rows * 1.32)).toFixed(2)}cqh, ${(92 / (longest * 0.56)).toFixed(2)}cqw)`;
+  return `min(${TEXT_SIZE}cqh, ${((0.88 * height) / (rows * 1.32)).toFixed(2)}cqh, ${(92 / (longest * 0.58)).toFixed(2)}cqw)`;
 }
 
 /** The address of a picture kept as a Blob, while it is on the screen. */
@@ -108,7 +108,7 @@ export default function Slide({ slide, imageUrl = null, dim = 0, black = false }
         </>
       )}
       {heading && (
-        <Bar style={{ fontSize: `min(5cqh, ${(88 / (heading.length * 0.56)).toFixed(2)}cqw)` }}>
+        <Bar style={{ fontSize: `min(${TITLE_SIZE}cqh, ${(88 / (heading.length * 0.58)).toFixed(2)}cqw)` }}>
           {heading}
         </Bar>
       )}

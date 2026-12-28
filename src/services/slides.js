@@ -89,12 +89,11 @@ export const hasChorus = (lyrics) => readBlocks(lyrics).some((block) => block.is
 /** Each slide as a list of lines. What was written by hand is never split. */
 export const slidesFromText = (slides) => readBlocks(slides).map((block) => block.lines);
 
-/** "12 - Title", in English when the song has an English title. */
-export function headingOf(song) {
-  const [title, number] = song.englishTitle?.trim()
-    ? [song.englishTitle, song.englishSongBookNumber]
-    : [song.portugueseTitle, song.portugueseSongBookNumber];
-  return [number, title?.trim()].filter(Boolean).join(" - ");
+/** The title and number of a song, in English when it has an English title. */
+export function titleOf(song) {
+  return song.englishTitle?.trim()
+    ? { title: song.englishTitle.trim(), number: song.englishSongBookNumber || "" }
+    : { title: (song.portugueseTitle || "").trim(), number: song.portugueseSongBookNumber || "" };
 }
 
 /**
@@ -104,5 +103,5 @@ export function headingOf(song) {
 export function slidesOfSong(song) {
   const text = song.slides?.trim() ? song.slides : draftFromLyrics(song.lyrics);
   const [first = [], ...others] = slidesFromText(text);
-  return [{ heading: headingOf(song), lines: first }, ...others.map((lines) => ({ lines }))];
+  return [{ heading: titleOf(song).title, lines: first }, ...others.map((lines) => ({ lines }))];
 }

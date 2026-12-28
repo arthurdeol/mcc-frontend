@@ -44,7 +44,7 @@ import {
   confirmModalStyle,
 } from "./styles";
 import { API_URL } from "../../../config";
-import { headingOf } from "../../../services/slides";
+import { titleOf } from "../../../services/slides";
 
 export default function PraiseSettings() {
   const navigate = useNavigate();
@@ -680,12 +680,7 @@ export default function PraiseSettings() {
             value={slidesContent}
             onChange={setSlidesContent}
             lyrics={lyricsContent}
-            heading={headingOf({
-              englishTitle,
-              englishSongBookNumber,
-              portugueseTitle,
-              portugueseSongBookNumber,
-            })}
+            heading={titleOf({ englishTitle, portugueseTitle }).title}
           />
           <br></br>
           <br></br>

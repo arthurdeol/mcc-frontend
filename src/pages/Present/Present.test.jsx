@@ -53,7 +53,8 @@ test("the projector follows the control window through every song", async () => 
   expect(control.getByText("Projector window not open")).toBeInTheDocument();
   const projector = await page("/present/screen");
   expect(control.getByText("Projector window open")).toBeInTheDocument();
-  expect(projector.getByText("1 - First")).toBeInTheDocument();
+  expect(projector.getByText("First")).toBeInTheDocument(); // the number is only for the operator
+  expect(control.getByRole("button", { name: "1. 1 - First" })).toBeInTheDocument();
   expect(projector.getByText("Lyrics one")).toBeInTheDocument();
 
   const seen = [];
