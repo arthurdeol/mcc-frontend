@@ -32,6 +32,7 @@ const Text = styled.div`
   align-items: center;
   padding: 0 4cqw;
   text-align: center;
+  text-wrap: balance; /* a line that breaks never leaves one word alone */
   font-weight: 700;
   line-height: 1.32;
   text-shadow: 0 0.2cqh 1.2cqh rgba(0, 0, 0, 0.85);
