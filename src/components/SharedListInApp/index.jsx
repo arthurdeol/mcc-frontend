@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import { LuListMusic } from "react-icons/lu";
 import api from "../../services/api";
 import { listDateLabel } from "../../services/listDate";
+import { isComputer } from "../../services/computer";
 import { isInstalledApp } from "../../services/installedApp";
 import { lastSharedList, sharedListIdFrom } from "../../services/sharedListLink";
 import { style, ButtonStyled, FooterFilter } from "../OpenYoutubeModal/styles";
@@ -20,8 +21,9 @@ const songsOf = ({ songCount, firstSongs }) =>
   }`;
 
 /**
- * Only in the installed app: shows the recent shared lists to choose from. Mostly for the
- * iPhone, where the link of a list always opens in the browser, never in the installed app.
+ * Shows the recent shared lists to choose from. In the installed app, mostly for the iPhone,
+ * where the link of a list always opens in the browser; and on computers, to find the list to
+ * present. Not in the browser of a phone, where the link itself opens the list.
  */
 export function OpenListButton() {
   const navigate = useNavigate();
@@ -29,7 +31,7 @@ export function OpenListButton() {
   const [recent, setRecent] = useState(null); // null: loading, false: could not load
   const [text, setText] = useState("");
 
-  if (!isInstalledApp()) return null;
+  if (!isInstalledApp() && !isComputer()) return null;
 
   const last = lastSharedList();
   const goTo = (id) => navigate(`/shared-praises-list/${id}`);
