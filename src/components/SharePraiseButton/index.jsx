@@ -1,9 +1,8 @@
 import { useState } from "react";
 import styled from "styled-components";
-import Snackbar from "@mui/material/Snackbar";
-import Alert from "@mui/material/Alert";
 import { LuShare2 } from "react-icons/lu";
 import { SITE_URL } from "../../config";
+import ShareLinkModal from "../ShareLinkModal";
 
 // At the top of the song and not fixed: scrolls away instead of covering the text.
 const Button = styled.button`
@@ -33,38 +32,12 @@ const Button = styled.button`
   }
 `;
 
-const nameOf = (song) => {
-  const [number, title] = song.englishTitle
-    ? [song.englishSongBookNumber, song.englishTitle]
-    : [song.portugueseSongBookNumber, song.portugueseTitle];
-  return [number, title?.trim()].filter(Boolean).join(" - ");
-};
-
 /**
- * Shares the open song (and tab) with the phone's own menu: WhatsApp, Messages, Copy...
- * The installed app has no address bar to copy the link from. Without that menu (some
- * browsers on computers), copies the link.
+ * Opens the same share dialog of the lists, with the link of the open song and tab: the
+ * installed app has no address bar to copy it from.
  */
-export default function SharePraiseButton({ song, tab, buttonsBeside = 0 }) {
-  const [notice, setNotice] = useState(null);
-  const url = `${SITE_URL}/praise/${song.songBookMapId}/${tab}`;
-
-  async function handleClick() {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: nameOf(song), text: nameOf(song), url });
-        return;
-      } catch (error) {
-        if (error.name === "AbortError") return; // closed the menu without sharing
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setNotice({ severity: "success", message: "Link copied!" });
-    } catch {
-      setNotice({ severity: "info", message: url }); // to copy by hand
-    }
-  }
+export default function SharePraiseButton({ id, tab, buttonsBeside = 0 }) {
+  const [open, setOpen] = useState(false);
 
   return (
     <>
@@ -72,24 +45,18 @@ export default function SharePraiseButton({ song, tab, buttonsBeside = 0 }) {
         type="button"
         aria-label="Share this song"
         $buttonsBeside={buttonsBeside}
-        onClick={handleClick}
+        onClick={() => setOpen(true)}
       >
         <LuShare2 size={20} color="var(--color-black)" aria-hidden="true" />
       </Button>
-      <Snackbar
-        open={Boolean(notice)}
-        autoHideDuration={notice?.severity === "success" ? 2000 : null}
-        onClose={(event, reason) => reason !== "clickaway" && setNotice(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert
-          severity={notice?.severity}
-          onClose={() => setNotice(null)}
-          sx={{ width: "100%", overflowWrap: "anywhere" }}
-        >
-          {notice?.message}
-        </Alert>
-      </Snackbar>
+      {open && (
+        <ShareLinkModal
+          openModal
+          onCloseModal={() => setOpen(false)}
+          heading="Share this song via this link:"
+          link={`${SITE_URL}/praise/${id}/${tab}`}
+        />
+      )}
     </>
   );
 }

@@ -824,7 +824,7 @@ export default function Praise() {
       ) : (
         <div className="file-container">
           <SharePraiseButton
-            song={{ ...louvor, songBookMapId: id }}
+            id={id}
             tab={file}
             buttonsBeside={[canSplit, takeSentServiceListId].filter(Boolean).length}
           />
