@@ -2,21 +2,31 @@ import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
 import { LuPresentation } from "react-icons/lu";
 import { Button } from "../SharedListInApp/styles";
+import { isComputer } from "../../services/computer";
 
-// Only on computers and large tablets: it needs a second screen.
-const Wide = styled(Button)`
-  @media (max-width: 1023px) {
+// In a narrow window only the icon fits beside the others.
+const Label = styled.span`
+  @media (max-width: 599px) {
     display: none;
   }
 `;
 
-/** Opens the slides of a song ("song=<id>"), a shared list ("list=<id>") or my list ("mine=1"). */
+/**
+ * Opens the slides of a song ("song=<id>"), a shared list ("list=<id>") or my list ("mine=1").
+ * Only on computers: it needs a second screen.
+ */
 export default function PresentButton({ source }) {
   const navigate = useNavigate();
+  if (!isComputer()) return null;
   return (
-    <Wide type="button" onClick={() => navigate(`/present?${source}`)}>
+    <Button
+      type="button"
+      title="Show the slides on the projector"
+      aria-label="Present"
+      onClick={() => navigate(`/present?${source}`)}
+    >
       <LuPresentation size={18} aria-hidden="true" />
-      Present
-    </Wide>
+      <Label>Present</Label>
+    </Button>
   );
 }
