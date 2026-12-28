@@ -54,3 +54,24 @@ describe("Praise page data loading", () => {
     await waitFor(() => expect(callsTo(fetchMock, DETAIL)).toBe(2));
   });
 });
+
+describe("Share button", () => {
+  const setStandalone = (value) =>
+    Object.defineProperty(window.navigator, "standalone", { value, configurable: true });
+  afterEach(() => setStandalone(undefined));
+
+  test("shows in the installed app", async () => {
+    setStandalone(true);
+    installFakeFetch();
+    renderPraise("/praise/song-1/lyrics");
+    await screen.findByText(/Amazing grace\.\.\./);
+    expect(screen.getByRole("button", { name: "Share this song" })).toBeInTheDocument();
+  });
+
+  test("does not show in a browser tab", async () => {
+    installFakeFetch();
+    renderPraise("/praise/song-1/lyrics");
+    await screen.findByText(/Amazing grace\.\.\./);
+    expect(screen.queryByRole("button", { name: "Share this song" })).toBeNull();
+  });
+});

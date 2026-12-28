@@ -621,4 +621,16 @@ export const ContainerPraise = styled.div`
       font-size: 0.8rem;
     }
   }
+
+  /* Installed app: the lyrics and the files start below the share button, which only shows there. */
+  @media (max-width: 1300px) {
+    .with-share-button .file-content {
+      margin-top: 8.6rem;
+    }
+  }
+  @media (max-width: 1024px) {
+    .with-share-button .praise-main.large-text {
+      padding-top: 8.6rem;
+    }
+  }
 `;
