@@ -1,0 +1,95 @@
+import { render, screen, act, fireEvent, within } from "@testing-library/react";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import api from "../../services/api";
+import Present from ".";
+import Screen from "./Screen";
+
+const SONGS = [
+  { songBookMapId: "s1", englishTitle: "First", englishSongBookNumber: "1", lyrics: "Lyrics one\n[%%]\nLyrics two" },
+  { songBookMapId: "s2", englishTitle: "Second", lyrics: "Not this", slides: "Own slide" },
+  { songBookMapId: "s3", englishTitle: "Third", lyrics: null },
+];
+
+// Both windows of one browser: what one sends, the others get.
+const open = new Set();
+class FakeChannel {
+  constructor() { open.add(this); }
+  postMessage(data) { [...open].forEach((c) => c !== this && c.onmessage?.({ data })); }
+  close() { open.delete(this); }
+}
+
+const realGet = api.get;
+let answer;
+beforeEach(() => {
+  open.clear();
+  sessionStorage.clear();
+  global.BroadcastChannel = FakeChannel;
+  answer = () => Promise.resolve({ data: { songs: SONGS.map((song) => ({ song })) } });
+  api.get = () => answer();
+});
+afterEach(() => {
+  api.get = realGet;
+  delete global.BroadcastChannel;
+});
+
+const page = async (path) => {
+  let view;
+  await act(async () => {
+    view = render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/present" element={<Present />} />
+          <Route path="/present/screen" element={<Screen />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  });
+  return within(view.container);
+};
+const press = (key, target = window) => act(async () => { fireEvent.keyDown(target, { key }); });
+
+test("the projector follows the control window through every song", async () => {
+  const control = await page("/present?list=L1");
+  expect(control.getByText("Projector window not open")).toBeInTheDocument();
+  const projector = await page("/present/screen");
+  expect(control.getByText("Projector window open")).toBeInTheDocument();
+  expect(projector.getByText("1 - First")).toBeInTheDocument();
+
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    // jsdom has one window for both pages, so the key is sent to the control page only.
+    await act(async () => { fireEvent.click(control.getByRole("button", { name: "Next" })); });
+    seen.push(projector.queryByText(/Lyrics|Second|Own|Third|Not this/)?.textContent);
+  }
+  expect(seen).toEqual(["Lyrics one", "Lyrics two", "Second", "Own slide", "Third", "Third"]);
+  expect(control.getByRole("button", { name: "Next" })).toBeDisabled();
+});
+
+test("keys move the slides, B turns the screen black, and a reload keeps the place", async () => {
+  const first = await page("/present?list=L1");
+  await press("PageDown");
+  await press("ArrowRight");
+  await press("ArrowLeft");
+  expect(first.getByRole("button", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
+  await press("b");
+  expect(first.getByRole("button", { name: /Black screen/ })).toHaveAttribute("aria-pressed", "true");
+
+  const again = await page("/present?list=L1");
+  expect(again.getByRole("button", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
+  const other = await page("/present?list=L2");
+  expect(other.getByRole("button", { name: "Slide 1" })).toHaveAttribute("aria-current", "true");
+});
+
+test("choosing a song goes to its title; one without text says so", async () => {
+  const control = await page("/present?list=L1");
+  expect(control.getByRole("button", { name: /3\. Third.*only the title/ })).toBeInTheDocument();
+  await act(async () => { fireEvent.click(control.getByRole("button", { name: /2\. Second/ })); });
+  expect(control.getByRole("button", { name: "Slide 1" })).toHaveAttribute("aria-current", "true");
+  expect(control.getByRole("button", { name: "Slide 2" })).toHaveTextContent("Own slide");
+});
+
+test("nothing to show: says so instead of a blank page", async () => {
+  answer = () => Promise.reject(new Error("offline"));
+  const control = await page("/present?list=L1");
+  expect(await control.findByText(/No songs to present/)).toBeInTheDocument();
+});

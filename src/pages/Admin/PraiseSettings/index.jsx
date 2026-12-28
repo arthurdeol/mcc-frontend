@@ -10,6 +10,7 @@ import Box from "@mui/material/Box";
 import Modal from "@mui/material/Modal";
 import DeleteModal from "../../../components/DeleteModal";
 import LyricsField from "../../../components/LyricsField";
+import SlidesField from "../../../components/SlidesField";
 import ChordsField from "../../../components/ChordsField";
 import Typography from "@mui/material/Typography";
 import FormControl from "@mui/material/FormControl";
@@ -118,6 +119,8 @@ export default function PraiseSettings() {
     praiseData.chordsKey !== null ? praiseData.chordsKey : ""
   );
 
+  const [slidesContent, setSlidesContent] = useState(praiseData.slides || "");
+  const [savedSlides, setSavedSlides] = useState(praiseData.slides || "");
   const [lyricsContent, setLyricsContent] = useState(
     praiseData.lyrics !== "null" && praiseData.lyrics ? praiseData.lyrics : ""
   );
@@ -146,6 +149,11 @@ export default function PraiseSettings() {
       const response = await fetch(url);
       const louvorData = await response.json();
       setLouvor(louvorData);
+      // After a reload praiseData is what it was when the list opened: use the saved slides,
+      // unless they are already being changed here.
+      const fresh = louvorData.slides || "";
+      setSavedSlides(fresh);
+      setSlidesContent((now) => (now === (praiseData.slides || "") ? fresh : now));
     }
     fetchData();
     // eslint-disable-next-line
@@ -316,13 +324,18 @@ export default function PraiseSettings() {
 
     try {
       await api.put("/SongBookMap", formData);
+      const slidesChanged = slidesContent !== savedSlides;
+      if (slidesChanged) {
+        await api.put(`/SongBookMap/${praiseId}/Slides`, { slides: slidesContent });
+        setSavedSlides(slidesContent);
+      }
       handleClickSnackbar({});
       setSnackbarData({
         status: "success",
         message: "Settings applied with Success",
         time: 2000,
       });
-      sendHistory(formData);
+      sendHistory(formData, slidesChanged);
     } catch (error) {
       handleClickSnackbar({});
       setSnackbarData({
@@ -333,9 +346,10 @@ export default function PraiseSettings() {
     }
   }
 
-  async function sendHistory(formData) {
+  async function sendHistory(formData, slidesChanged) {
     const user = JSON.parse(localStorage.getItem("user"));
     let changes = verifyChangings(formData);
+    if (slidesChanged) changes.push("slides");
 
     const log = JSON.stringify({
       title: louvor.englishTitle ? louvor.englishTitle : louvor.portugueseTitle,
@@ -656,6 +670,15 @@ export default function PraiseSettings() {
             englishSongBookNumber={englishSongBookNumber}
             portugueseTitle={portugueseTitle}
             portugueseSongBookNumber={portugueseSongBookNumber}
+          />
+          <br></br>
+          <br></br>
+
+          {/* --------------------- SLIDES ----------------------------------- */}
+          <SlidesField
+            value={slidesContent}
+            onChange={setSlidesContent}
+            lyrics={lyricsContent}
           />
           <br></br>
           <br></br>

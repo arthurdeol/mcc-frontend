@@ -12,6 +12,8 @@ import MyPraisesList from "./pages/MyPraisesList";
 import DisplaySentServiceList from "./pages/DisplaySentServiceList";
 import AddPraise from "./pages/Admin/AddPraise";
 import HistoryPage from "./pages/Admin/HistoryPage";
+import Present from "./pages/Present";
+import ProjectorScreen from "./pages/Present/Screen";
 
 function RoutesApp() {
   return (
@@ -26,6 +28,8 @@ function RoutesApp() {
             path="/shared-praises-list/:id"
             element={<DisplaySentServiceList />}
           />
+          <Route exact path="/present" element={<Present />} />
+          <Route exact path="/present/screen" element={<ProjectorScreen />} />
           <Route exact path="/register-admin" element={<RegisterAdmin />} />
           <Route exact path="/login-admin" element={<LoginAdmin />} />
           <Route

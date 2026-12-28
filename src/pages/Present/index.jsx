@@ -1,0 +1,257 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import Slide, { useImageUrl } from "../../components/Slide";
+import {
+  NO_BACKGROUND,
+  actionOfKey,
+  loadBackground,
+  loadSongs,
+  openChannel,
+  openProjector,
+  readImage,
+  saveBackground,
+} from "../../services/presentation";
+import { slidesOfSong } from "../../services/slides";
+import { Action, Box, Page, SongOption, Thumb } from "./styles";
+
+const POSITION = "presentPosition"; // reloading the page goes on from the same slide
+
+function savedPosition(source) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(POSITION));
+    return saved?.source === source ? saved.position : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The control window: what is on the projector, what comes next, and every slide. */
+export default function Present() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const source = params.toString();
+
+  const [songs, setSongs] = useState(null); // null: loading
+  const [position, setPosition] = useState(() => savedPosition(source));
+  const [black, setBlack] = useState(false);
+  const [background, setBackground] = useState(NO_BACKGROUND);
+  const [projector, setProjector] = useState(false);
+  const [notice, setNotice] = useState("");
+  const channel = useRef(null);
+  const fileInput = useRef(null);
+  const imageUrl = useImageUrl(background.image);
+
+  useEffect(() => {
+    let left = false;
+    loadSongs(new URLSearchParams(source)).then((loaded) => !left && setSongs(loaded));
+    loadBackground().then((saved) => !left && setBackground(saved));
+    return () => {
+      left = true;
+    };
+  }, [source]);
+
+  // Every slide of every song, one after the other.
+  const deck = useMemo(
+    () => (songs || []).flatMap((song, songIndex) => slidesOfSong(song).map((slide) => ({ slide, songIndex }))),
+    [songs]
+  );
+  const at = Math.min(position, Math.max(0, deck.length - 1));
+  const current = deck[at];
+  const next = deck[at + 1];
+
+  const act = useCallback(
+    (action) => {
+      if (action === "black") setBlack((is) => !is);
+      if (action === "next") setPosition((p) => Math.min(p + 1, Math.max(0, deck.length - 1)));
+      if (action === "previous") setPosition((p) => Math.max(0, Math.min(p, deck.length - 1) - 1));
+    },
+    [deck.length]
+  );
+
+  useEffect(() => {
+    if (deck.length > 0) sessionStorage.setItem(POSITION, JSON.stringify({ source, position: at }));
+  }, [source, at, deck.length]);
+
+  // What the projector must be showing, for when it opens or is reloaded.
+  const latest = useRef({});
+  latest.current = {
+    show: { type: "show", slide: current?.slide || null, black },
+    background: { type: "background", background },
+    act,
+  };
+
+  useEffect(() => {
+    const opened = openChannel((message) => {
+      if (message.type === "hello") {
+        setProjector(true);
+        setNotice("");
+        opened.send(latest.current.background);
+        opened.send(latest.current.show);
+      }
+      if (message.type === "bye") setProjector(false);
+      if (message.type === "key") latest.current.act(message.action);
+    });
+    channel.current = opened;
+    opened.send({ type: "ping" }); // a projector window left open from before
+
+    const onKey = (event) => {
+      const action = actionOfKey(event);
+      if (!action) return;
+      event.preventDefault();
+      latest.current.act(action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opened.close();
+    };
+  }, []);
+
+  useEffect(() => channel.current?.send(latest.current.show), [current, black]);
+  useEffect(() => channel.current?.send(latest.current.background), [background]);
+
+  async function handleOpenProjector() {
+    if (!(await openProjector())) {
+      setNotice("The browser blocked the window. Allow pop-ups for this site and try again.");
+    }
+  }
+
+  async function changeBackground(changed) {
+    setBackground(changed);
+    if (!(await saveBackground(changed))) {
+      setNotice("The background works now, but could not be kept for next time.");
+    }
+  }
+
+  async function handleImage(event) {
+    const [file] = event.target.files;
+    event.target.value = ""; // so the same picture can be chosen again
+    if (!file) return;
+    try {
+      const image = await readImage(file);
+      setNotice("");
+      changeBackground({ ...background, image });
+    } catch {
+      setNotice("Could not read this picture. Try a JPG or PNG.");
+    }
+  }
+
+  if (!current) {
+    return (
+      <Page>
+        <div className="bar">
+          <span className="status" role="status">
+            {songs === null ? "Loading songs..." : "No songs to present. Check your internet or the list."}
+          </span>
+          <Action type="button" onClick={() => navigate(-1)}>Close</Action>
+        </div>
+      </Page>
+    );
+  }
+
+  const firstOf = (songIndex) => deck.findIndex((entry) => entry.songIndex === songIndex);
+  const look = { imageUrl, dim: background.dim };
+
+  return (
+    <Page>
+      <div className="bar">
+        <Action type="button" $main={!projector} onClick={handleOpenProjector}>
+          Open projector window
+        </Action>
+        <span className="status" role="status">
+          {notice || (projector ? "Projector window open" : "Projector window not open")}
+        </span>
+        <Action type="button" onClick={() => fileInput.current.click()}>
+          {background.image ? "Change background" : "Background image"}
+        </Action>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          aria-label="Background image file"
+          onChange={handleImage}
+        />
+        {background.image && (
+          <>
+            <label>
+              Darken
+              <input
+                type="range"
+                min="0"
+                max="0.9"
+                step="0.1"
+                value={background.dim}
+                onChange={(event) => setBackground({ ...background, dim: Number(event.target.value) })}
+                onPointerUp={(event) => {
+                  changeBackground(background);
+                  event.target.blur(); // gives the arrow keys back to the slides
+                }}
+                onBlur={() => changeBackground(background)}
+              />
+            </label>
+            <Action type="button" onClick={() => changeBackground({ ...background, image: null })}>
+              Remove background
+            </Action>
+          </>
+        )}
+        <Action type="button" aria-pressed={black} $main={black} onClick={() => act("black")}>
+          Black screen (B)
+        </Action>
+        <Action type="button" onClick={() => navigate(-1)}>Close</Action>
+      </div>
+
+      <ol className="songs" aria-label="Songs">
+        {songs.map((song, i) => {
+          const [{ title, number }, ...rest] = slidesOfSong(song);
+          return (
+            <li key={`${song.songBookMapId}-${i}`}>
+              <SongOption
+                type="button"
+                $current={i === current.songIndex}
+                onClick={() => setPosition(firstOf(i))}
+              >
+                {i + 1}. {[number, title].filter(Boolean).join(" - ")}
+                {rest.length === 0 && <small>No text: only the title shows</small>}
+              </SongOption>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="stage">
+        <div className="now">
+          <div>
+            <h2>{black ? "Black screen (press B to show the slide)" : "Now"}</h2>
+            <Box><Slide slide={current.slide} black={black} {...look} /></Box>
+            <div className="moves">
+              <Action type="button" disabled={at === 0} onClick={() => act("previous")}>Previous</Action>
+              <Action type="button" $main disabled={!next} onClick={() => act("next")}>Next</Action>
+            </div>
+          </div>
+          <div>
+            <h2>{next ? "Next" : "Last slide"}</h2>
+            <Box>{next && <Slide slide={next.slide} {...look} />}</Box>
+          </div>
+        </div>
+        <ol className="slides" aria-label="Slides of this song">
+          {deck.map((entry, i) =>
+            entry.songIndex === current.songIndex ? (
+              <li key={i}>
+                <Thumb
+                  type="button"
+                  aria-label={`Slide ${i - firstOf(current.songIndex) + 1}`}
+                  aria-current={i === at}
+                  $current={i === at}
+                  onClick={() => setPosition(i)}
+                >
+                  <Slide slide={entry.slide} {...look} />
+                </Thumb>
+              </li>
+            ) : null
+          )}
+        </ol>
+      </div>
+    </Page>
+  );
+}
