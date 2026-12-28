@@ -10,6 +10,7 @@ import { LuListEnd } from "react-icons/lu";
 import { getSongFile, loadSong, saveSong } from "../../services/songCache";
 import { loadSongFromTexts } from "../../services/songTextsCache";
 import ErrorDisplay from "../../components/ErrorDisplay";
+import SharePraiseButton from "../../components/SharePraiseButton";
 import { API_URL } from "../../config";
 
 export default function Praise() {
@@ -797,6 +798,10 @@ export default function Praise() {
     setTimeout(() => setIsNavigating(false), 500);
   }
 
+  const canSplit =
+    !displayFilesSVGFlag &&
+    ((displayLyrics && constainsBreakLyrics) || (displayChords && constainsBreakChords));
+
   function setUrl(file) {
     return `data:${file.document.contentType};base64,${file.document.file}`;
   }
@@ -818,6 +823,11 @@ export default function Praise() {
         <ErrorDisplay />
       ) : (
         <div className="file-container">
+          <SharePraiseButton
+            song={{ ...louvor, songBookMapId: id }}
+            tab={file}
+            buttonsBeside={[canSplit, takeSentServiceListId].filter(Boolean).length}
+          />
           <div className="top-right-buttons">
             {/* -------------- BUTTON TO SPLIT THE PRAISE ------------------------*/}
             {displayLyrics && constainsBreakLyrics && !displayFilesSVGFlag && (

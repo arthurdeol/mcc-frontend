@@ -10,6 +10,7 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import { LuCopy } from "react-icons/lu";
 import { LuCopyCheck } from "react-icons/lu";
+import { SITE_URL } from "../../config";
 import {
   style,
   title,
@@ -28,9 +29,7 @@ export default function ShareListLinkModal({
   listIdToShare,
   servicePraises,
 }) {
-  const baseUrl = "https://mccsongbook.netlify.app/";
-  const routeUrl = "shared-praises-list/";
-  const link = `${baseUrl + routeUrl + listIdToShare}`;
+  const link = `${SITE_URL}/shared-praises-list/${listIdToShare}`;
 
   const shareOnWhatsApp = () => {
     const praisesListWhatsapp = servicePraises.map(
