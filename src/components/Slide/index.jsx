@@ -33,21 +33,17 @@ const Text = styled.div`
   padding: 0 4cqw;
   text-align: center;
   text-wrap: balance; /* a line that breaks never leaves one word alone */
+  color: #ffe83b;
   font-weight: 700;
   line-height: 1.32;
   text-shadow: 0 0.2cqh 1.2cqh rgba(0, 0, 0, 0.85);
-
-  small {
-    margin-top: 2cqh;
-    font-size: 0.5em;
-    font-weight: 600;
-    opacity: 0.85;
-  }
 `;
 
-// The church's picture, used unless another one is chosen: a bar on top, for the title of
-// the song, and the rest for the text. Also listed in service-worker.js, to open offline.
-const CHURCH_IMAGE = "/images/slides-background.webp";
+// The church's picture, used unless another one is chosen: with a bar on top for the title,
+// on the first slide of a song, and without it on the others. Both are also listed in
+// service-worker.js, to open offline.
+const CHURCH_WITH_BAR = "/images/slides-background.webp";
+const CHURCH_PLAIN = "/images/slides-background-plain.webp";
 const BAR = 10.2; // height of the bar, % of the picture
 
 const Bar = styled.div`
@@ -63,13 +59,14 @@ const Bar = styled.div`
   text-overflow: ellipsis;
 `;
 
+const TEXT_SIZE = 6.5; // height of the letters, % of the slide; smaller only when it has to fit
 const LONG_LINE = 42; // letters; a longer line breaks in two
 
-/** The largest text that fits in `height` % of the slide: by the lines and the longest one. */
+/** The text size, smaller if needed to fit in `height` % of the slide: by the lines and the longest one. */
 export function fontSizeFor(lines, height = 100) {
   const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / LONG_LINE)), 0);
   const longest = Math.min(LONG_LINE, Math.max(1, ...lines.map((line) => line.length)));
-  return `min(10cqh, ${((0.88 * height) / (rows * 1.32)).toFixed(2)}cqh, ${(92 / (longest * 0.56)).toFixed(2)}cqw)`;
+  return `min(${TEXT_SIZE}cqh, ${((0.88 * height) / (rows * 1.32)).toFixed(2)}cqh, ${(92 / (longest * 0.56)).toFixed(2)}cqw)`;
 }
 
 /** The address of a picture kept as a Blob, while it is on the screen. */
@@ -88,44 +85,38 @@ export function useImageUrl(image) {
 }
 
 /**
- * One slide, filling the box it is in. slide: { heading, lines } or, for the title of a song,
- * { heading, subtitle }. imageUrl: a picture chosen in place of the church's.
+ * One slide, filling the box it is in. slide: { lines, heading }, where the heading (the song's
+ * title) is only on the first slide of a song. imageUrl: a picture in place of the church's.
  */
 export default function Slide({ slide, imageUrl = null, dim = 0, black = false }) {
-  const isTitle = Boolean(slide) && !slide.lines;
-  const heading = slide?.heading || "";
-  const bar = imageUrl ? 0 : BAR;
+  if (black) return <Frame />;
+  const { heading = "", lines = [] } = slide || {};
+  const bar = heading ? BAR : 0;
   return (
     <Frame>
-      {!black &&
-        (imageUrl ? (
-          <img src={imageUrl} alt="" style={{ filter: `brightness(${1 - dim})` }} />
-        ) : (
-          <img src={CHURCH_IMAGE} alt="" style={{ objectPosition: "left top" }} />
-        ))}
-      {!black && !imageUrl && !isTitle && heading && (
-        <Bar style={{ fontSize: `min(5.4cqh, ${(88 / (heading.length * 0.56)).toFixed(2)}cqw)` }}>
+      {imageUrl ? (
+        <img src={imageUrl} alt="" style={{ filter: `brightness(${1 - dim})` }} />
+      ) : (
+        // Both always there, so going from one to the other never blinks.
+        <>
+          <img src={CHURCH_PLAIN} alt="" />
+          <img
+            src={CHURCH_WITH_BAR}
+            alt=""
+            style={{ objectPosition: "left top", visibility: heading ? "visible" : "hidden" }}
+          />
+        </>
+      )}
+      {heading && (
+        <Bar style={{ fontSize: `min(5cqh, ${(88 / (heading.length * 0.56)).toFixed(2)}cqw)` }}>
           {heading}
         </Bar>
       )}
-      {!black && slide && (
-        <Text
-          style={{
-            top: `${bar}%`,
-            fontSize: fontSizeFor(
-              isTitle ? [heading, slide.subtitle || ""].filter(Boolean) : slide.lines,
-              100 - bar
-            ),
-          }}
-        >
-          {isTitle ? (
-            <>
-              <div>{heading}</div>
-              {slide.subtitle && <small>{slide.subtitle}</small>}
-            </>
-          ) : (
-            slide.lines.map((line, i) => <div key={i}>{line}</div>)
-          )}
+      {lines.length > 0 && (
+        <Text style={{ top: `${bar}%`, fontSize: fontSizeFor(lines, 100 - bar) }}>
+          {lines.map((line, i) => (
+            <div key={i}>{line}</div>
+          ))}
         </Text>
       )}
     </Frame>

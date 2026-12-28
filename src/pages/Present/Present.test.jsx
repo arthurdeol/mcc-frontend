@@ -54,16 +54,17 @@ test("the projector follows the control window through every song", async () => 
   const projector = await page("/present/screen");
   expect(control.getByText("Projector window open")).toBeInTheDocument();
   expect(projector.getByText("1 - First")).toBeInTheDocument();
+  expect(projector.getByText("Lyrics one")).toBeInTheDocument();
 
   const seen = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) {
     // jsdom has one window for both pages, so the key is sent to the control page only.
     await act(async () => { fireEvent.click(control.getByRole("button", { name: "Next" })); });
     const shown = projector.queryAllByText(/Lyrics|Second|Own|Third|Not this/);
     seen.push(shown.map((element) => element.textContent).join(" | "));
   }
-  // The song's title stays in the bar on top of its slides.
-  expect(seen).toEqual(["Lyrics one", "Lyrics two", "Second", "Second | Own slide", "Third", "Third"]);
+  // The song's title is only on its first slide.
+  expect(seen).toEqual(["Lyrics two", "Second | Own slide", "Third", "Third"]);
   expect(control.getByRole("button", { name: "Next" })).toBeDisabled();
 });
 
@@ -82,12 +83,12 @@ test("keys move the slides, B turns the screen black, and a reload keeps the pla
   expect(other.getByRole("button", { name: "Slide 1" })).toHaveAttribute("aria-current", "true");
 });
 
-test("choosing a song goes to its title; one without text says so", async () => {
+test("choosing a song goes to its first slide; one without text says so", async () => {
   const control = await page("/present?list=L1");
   expect(control.getByRole("button", { name: /3\. Third.*only the title/ })).toBeInTheDocument();
   await act(async () => { fireEvent.click(control.getByRole("button", { name: /2\. Second/ })); });
   expect(control.getByRole("button", { name: "Slide 1" })).toHaveAttribute("aria-current", "true");
-  expect(control.getByRole("button", { name: "Slide 2" })).toHaveTextContent("Own slide");
+  expect(control.getByRole("button", { name: "Slide 1" })).toHaveTextContent("Own slide");
 });
 
 test("nothing to show: says so instead of a blank page", async () => {

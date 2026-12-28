@@ -97,13 +97,12 @@ export function headingOf(song) {
   return [number, title?.trim()].filter(Boolean).join(" - ");
 }
 
-/** The slides of a song: a title, then its own slides text or, without one, the lyrics. */
+/**
+ * The slides of a song: { lines }, from its own slides text or, without one, the lyrics. The
+ * first one also has the title ({ heading, lines }); it is alone when the song has no text.
+ */
 export function slidesOfSong(song) {
   const text = song.slides?.trim() ? song.slides : draftFromLyrics(song.lyrics);
-  const inEnglish = Boolean(song.englishTitle?.trim());
-  const heading = headingOf(song);
-  return [
-    { heading, subtitle: inEnglish ? (song.portugueseTitle || "").trim() : "" },
-    ...slidesFromText(text).map((lines) => ({ heading, lines })),
-  ];
+  const [first = [], ...others] = slidesFromText(text);
+  return [{ heading: headingOf(song), lines: first }, ...others.map((lines) => ({ lines }))];
 }

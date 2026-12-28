@@ -38,14 +38,14 @@ test("a blank line starts a slide, however many there are", () => {
   expect(slidesFromText("")).toEqual([]);
 });
 
-test("a song shows its title, then its own slides or else the lyrics", () => {
+test("the title is on the first slide only; own slides win over the lyrics", () => {
   const song = { englishTitle: "Grace", englishSongBookNumber: "1", portugueseTitle: "Graça", lyrics: "From lyrics" };
-  expect(slidesOfSong({ ...song, slides: "Own" })).toEqual([
-    { heading: "1 - Grace", subtitle: "Graça" },
+  expect(slidesOfSong({ ...song, slides: "Own\n\nSecond" })).toEqual([
     { heading: "1 - Grace", lines: ["Own"] },
+    { lines: ["Second"] },
   ]);
-  expect(slidesOfSong({ ...song, slides: "  " })[1]).toEqual({ heading: "1 - Grace", lines: ["From lyrics"] });
+  expect(slidesOfSong({ ...song, slides: "  " })[0]).toEqual({ heading: "1 - Grace", lines: ["From lyrics"] });
   expect(slidesOfSong({ portugueseTitle: "Graça", portugueseSongBookNumber: "7" })).toEqual([
-    { heading: "7 - Graça", subtitle: "" },
+    { heading: "7 - Graça", lines: [] },
   ]);
 });

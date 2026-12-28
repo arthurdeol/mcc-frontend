@@ -83,7 +83,7 @@ export default function SlidesField({ value, onChange, lyrics, heading }) {
             </Typography>
             <Previews>
               {slides.map((lines, i) => (
-                <li key={i}><Slide slide={{ heading, lines }} /></li>
+                <li key={i}><Slide slide={{ heading: i === 0 ? heading : "", lines }} /></li>
               ))}
             </Previews>
           </div>

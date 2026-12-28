@@ -203,7 +203,7 @@ export default function Present() {
 
       <ol className="songs" aria-label="Songs">
         {songs.map((song, i) => {
-          const [{ heading }, ...rest] = slidesOfSong(song);
+          const [{ heading, lines }] = slidesOfSong(song);
           return (
             <li key={`${song.songBookMapId}-${i}`}>
               <SongOption
@@ -212,7 +212,7 @@ export default function Present() {
                 onClick={() => setPosition(firstOf(i))}
               >
                 {i + 1}. {heading}
-                {rest.length === 0 && <small>No text: only the title shows</small>}
+                {lines.length === 0 && <small>No text: only the title shows</small>}
               </SongOption>
             </li>
           );
