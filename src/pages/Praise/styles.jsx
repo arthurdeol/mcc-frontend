@@ -199,7 +199,6 @@ export const ContainerPraise = styled.div`
   @media (max-width: 1300px) {
     .file-content {
       width: 99%;
-      margin-top: 8.6rem; /* below the round buttons */
     }
     .progress-container {
       padding-top: 40%;
@@ -245,7 +244,7 @@ export const ContainerPraise = styled.div`
     }
 
     .praise-main.large-text {
-      padding: 8.6rem 0 4rem 0; /* below the round buttons */
+      padding: 6.5rem 0 4rem 0;
     }
 
     .praise-lines-1,
@@ -270,6 +269,9 @@ export const ContainerPraise = styled.div`
   @media (max-width: 820px) {
     .praise-main {
       padding: 9rem 0 4rem 0;
+    }
+    .praise-main.large-text {
+      padding: 6rem 0 4rem 0;
     }
 
     .praise-title {
@@ -321,7 +323,7 @@ export const ContainerPraise = styled.div`
 
     .praise-main.large-text {
       font-size: 1rem;
-      padding: 8.6rem 0 4rem 0;
+      padding: 5.2rem 0 4rem 0;
     }
 
     .praise-main.small-text {
@@ -617,6 +619,18 @@ export const ContainerPraise = styled.div`
       width: 15px;
       height: 15px;
       font-size: 0.8rem;
+    }
+  }
+
+  /* Installed app: the lyrics and the files start below the share button, which only shows there. */
+  @media (max-width: 1300px) {
+    .with-share-button .file-content {
+      margin-top: 8.6rem;
+    }
+  }
+  @media (max-width: 1024px) {
+    .with-share-button .praise-main.large-text {
+      padding-top: 8.6rem;
     }
   }
 `;
