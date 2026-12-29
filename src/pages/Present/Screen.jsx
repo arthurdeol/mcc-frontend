@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
-import Slide, { useImageUrl } from "../../components/Slide";
+import Slide, { preloadStandby, useImageUrl } from "../../components/Slide";
 import {
   NO_BACKGROUND,
   actionOfKey,
@@ -87,6 +87,7 @@ export default function Screen() {
     };
   }, [navigate]);
   useKeepAwake();
+  useEffect(preloadStandby, []);
 
   return (
     <Full

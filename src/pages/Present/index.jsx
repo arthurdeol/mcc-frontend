@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import Slide, { useImageUrl } from "../../components/Slide";
+import Slide, { preloadStandby, useImageUrl } from "../../components/Slide";
 import {
   NO_BACKGROUND,
   POSITION,
@@ -118,6 +118,7 @@ export default function Present() {
     };
   }, []);
   useKeepAwake();
+  useEffect(preloadStandby, []);
 
   useEffect(() => channel.current?.send(latest.current.show), [current, standby]);
   useEffect(() => channel.current?.send(latest.current.background), [background]);

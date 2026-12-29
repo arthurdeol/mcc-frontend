@@ -39,6 +39,7 @@ precacheAndRoute([
   { url: "/images/music-not-found.png", revision: "1" },
   { url: "/images/slides-background.webp", revision: "1" },
   { url: "/images/slides-background-plain.webp", revision: "1" },
+  { url: "/images/slides-standby.webp", revision: "1" },
 ]);
 // Removes the files of older versions.
 cleanupOutdatedCaches();

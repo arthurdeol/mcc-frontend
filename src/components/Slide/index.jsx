@@ -54,11 +54,11 @@ const Text = styled.div`
 `;
 
 // The church's picture, used unless another one is chosen: with a bar on top for the title,
-// on the first slide of a song, and without it on the others. Both are also listed in
-// service-worker.js, to open offline.
+// on the first slide of a song, and without it on the others. And the church's logo, for the
+// standby screen. They are also listed in service-worker.js, to open offline.
 const CHURCH_WITH_BAR = "/images/slides-background.webp";
 const CHURCH_PLAIN = "/images/slides-background-plain.webp";
-const STANDBY = CHURCH_PLAIN; // between the songs, unless another one is chosen
+const STANDBY = "/images/slides-standby.webp";
 const BAR = 10.2; // height of the bar, % of the picture
 
 const Bar = styled.div`
@@ -79,6 +79,11 @@ export function fontSizeFor(lines, height = 100) {
   const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / LONG_LINE)), 0);
   const longest = Math.min(LONG_LINE, Math.max(1, ...lines.map((line) => line.length)));
   return `min(${TEXT_SIZE}cqh, ${((0.88 * height) / (rows * LINE_HEIGHT)).toFixed(2)}cqh, ${(90 / (longest * LETTER)).toFixed(2)}cqw)`;
+}
+
+/** So that the standby screen, when it is called, does not blink. */
+export function preloadStandby() {
+  new Image().src = STANDBY;
 }
 
 /** The address of a picture kept as a Blob, while it is on the screen. */
