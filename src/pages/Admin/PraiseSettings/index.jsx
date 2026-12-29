@@ -675,16 +675,6 @@ export default function PraiseSettings() {
           <br></br>
           <br></br>
 
-          {/* --------------------- SLIDES ----------------------------------- */}
-          <SlidesField
-            value={slidesContent}
-            onChange={setSlidesContent}
-            lyrics={lyricsContent}
-            heading={titleOf({ englishTitle, portugueseTitle }).title}
-          />
-          <br></br>
-          <br></br>
-
           {/* --------------------- Chord Key ----------------------------------- */}
           <FormControl style={{ width: "120px", marginBottom: "5px" }}>
             <InputLabel id="simple-select-label">Key / Tone</InputLabel>
@@ -732,6 +722,15 @@ export default function PraiseSettings() {
             englishSongBookNumber={englishSongBookNumber}
             portugueseTitle={portugueseTitle}
             portugueseSongBookNumber={portugueseSongBookNumber}
+          />
+          <br></br>
+
+          {/* --------------------- SLIDES ----------------------------------- */}
+          <SlidesField
+            value={slidesContent}
+            onChange={setSlidesContent}
+            lyrics={lyricsContent}
+            heading={titleOf({ englishTitle, portugueseTitle }).title}
           />
           <br></br>
 
