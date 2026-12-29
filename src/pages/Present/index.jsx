@@ -15,6 +15,7 @@ import {
   startSlides,
 } from "../../services/presentation";
 import { slidesOfSong, titleOf } from "../../services/slides";
+import PictureButton from "./PictureButton";
 import { goBack, useKeepAwake } from "./shared";
 import { Action, Box, Full, Page, SongOption, Thumb } from "./styles";
 
@@ -35,14 +36,14 @@ export default function Present() {
 
   const [songs, setSongs] = useState(null); // null: loading
   const [position, setPosition] = useState(() => savedPosition(source));
-  const [black, setBlack] = useState(false);
+  const [standby, setStandby] = useState(false);
   const [background, setBackground] = useState(NO_BACKGROUND);
   const [projector, setProjector] = useState(false);
   const [here, setHere] = useState(isFullScreen); // one screen: the slides cover this page
   const [notice, setNotice] = useState("");
   const channel = useRef(null);
-  const fileInput = useRef(null);
   const imageUrl = useImageUrl(background.image);
+  const standbyUrl = useImageUrl(background.standby);
 
   useEffect(() => {
     let left = false;
@@ -65,7 +66,7 @@ export default function Present() {
   const act = useCallback(
     (action) => {
       if (action === "close") channel.current?.send({ type: "close" });
-      if (action === "black") setBlack((is) => !is);
+      if (action === "standby") setStandby((is) => !is);
       if (action === "next") setPosition((p) => Math.min(p + 1, Math.max(0, deck.length - 1)));
       if (action === "previous") setPosition((p) => Math.max(0, Math.min(p, deck.length - 1) - 1));
     },
@@ -79,7 +80,7 @@ export default function Present() {
   // What the projector must be showing, for when it opens or is reloaded.
   const latest = useRef({});
   latest.current = {
-    show: { type: "show", slide: current?.slide || null, black },
+    show: { type: "show", slide: current?.slide || null, standby },
     background: { type: "background", background },
     act,
   };
@@ -118,7 +119,7 @@ export default function Present() {
   }, []);
   useKeepAwake();
 
-  useEffect(() => channel.current?.send(latest.current.show), [current, black]);
+  useEffect(() => channel.current?.send(latest.current.show), [current, standby]);
   useEffect(() => channel.current?.send(latest.current.background), [background]);
 
   async function handleOpenProjector() {
@@ -134,24 +135,22 @@ export default function Present() {
     }
   }
 
-  async function handleImage(event) {
-    const [file] = event.target.files;
-    event.target.value = ""; // so the same picture can be chosen again
-    if (!file) return;
+  /** which: "image" (of the slides) or "standby" */
+  async function handlePicture(which, file) {
     try {
-      const image = await readImage(file);
+      const picture = await readImage(file);
       setNotice("");
-      changeBackground({ ...background, image });
+      changeBackground({ ...background, [which]: picture });
     } catch {
       setNotice("Could not read this picture. Try a JPG or PNG.");
     }
   }
 
-  const look = { imageUrl, dim: background.dim };
+  const look = { imageUrl, dim: background.dim, standbyUrl };
   if (here && (current || songs === null)) {
     return (
       <Full $hideCursor onClick={() => act("next")}>
-        <Slide slide={current?.slide || null} black={black} {...look} />
+        <Slide slide={current?.slide || null} standby={standby} {...look} />
       </Full>
     );
   }
@@ -182,42 +181,38 @@ export default function Present() {
         <span className="status" role="status">
           {notice || (projector ? "Slides on the projector" : "Slides closed")}
         </span>
-        <Action type="button" onClick={() => fileInput.current.click()}>
-          {background.image ? "Change image" : "Use another image"}
-        </Action>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          hidden
-          aria-label="Background image file"
-          onChange={handleImage}
+        <PictureButton
+          name="Slides image"
+          chosen={background.image}
+          onFile={(file) => handlePicture("image", file)}
+          onReset={() => changeBackground({ ...background, image: null })}
         />
         {background.image && (
-          <>
-            <label>
-              Darken
-              <input
-                type="range"
-                min="0"
-                max="0.9"
-                step="0.1"
-                value={background.dim}
-                onChange={(event) => setBackground({ ...background, dim: Number(event.target.value) })}
-                onPointerUp={(event) => {
-                  changeBackground(background);
-                  event.target.blur(); // gives the arrow keys back to the slides
-                }}
-                onBlur={() => changeBackground(background)}
-              />
-            </label>
-            <Action type="button" onClick={() => changeBackground({ ...background, image: null })}>
-              Back to the church image
-            </Action>
-          </>
+          <label>
+            Darken
+            <input
+              type="range"
+              min="0"
+              max="0.9"
+              step="0.1"
+              value={background.dim}
+              onChange={(event) => setBackground({ ...background, dim: Number(event.target.value) })}
+              onPointerUp={(event) => {
+                changeBackground(background);
+                event.target.blur(); // gives the arrow keys back to the slides
+              }}
+              onBlur={() => changeBackground(background)}
+            />
+          </label>
         )}
-        <Action type="button" aria-pressed={black} $main={black} onClick={() => act("black")}>
-          Black screen (B)
+        <PictureButton
+          name="Standby image"
+          chosen={background.standby}
+          onFile={(file) => handlePicture("standby", file)}
+          onReset={() => changeBackground({ ...background, standby: null })}
+        />
+        <Action type="button" aria-pressed={standby} $main={standby} onClick={() => act("standby")}>
+          Standby screen (B)
         </Action>
         <Action type="button" onClick={() => goBack(navigate)}>Back</Action>
       </div>
@@ -244,8 +239,8 @@ export default function Present() {
       <div className="stage">
         <div className="now">
           <div>
-            <h2>{black ? "Black screen (press B to show the slide)" : "Now"}</h2>
-            <Box><Slide slide={current.slide} black={black} {...look} /></Box>
+            <h2>{standby ? "Standby screen (press B to show the slide)" : "Now"}</h2>
+            <Box><Slide slide={current.slide} standby={standby} {...look} /></Box>
             <div className="moves">
               <Action type="button" disabled={at === 0} onClick={() => act("previous")}>Previous</Action>
               <Action type="button" $main disabled={!next} onClick={() => act("next")}>Next</Action>

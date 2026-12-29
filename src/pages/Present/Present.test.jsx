@@ -73,14 +73,14 @@ test("the projector follows the control window through every song", async () => 
   expect(control.getByRole("button", { name: "Next" })).toBeDisabled();
 });
 
-test("keys move the slides, B turns the screen black, and a reload keeps the place", async () => {
+test("keys move the slides, B shows the standby screen, and a reload keeps the place", async () => {
   const first = await page("/present?list=L1");
   await press("PageDown");
   await press("ArrowRight");
   await press("ArrowLeft");
   expect(first.getByRole("button", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
   await press("b");
-  expect(first.getByRole("button", { name: /Black screen/ })).toHaveAttribute("aria-pressed", "true");
+  expect(first.getByRole("button", { name: /Standby screen/ })).toHaveAttribute("aria-pressed", "true");
 
   const again = await page("/present?list=L1");
   expect(again.getByRole("button", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
@@ -94,6 +94,37 @@ test("choosing a song goes to its first slide; one without text says so", async 
   await act(async () => { fireEvent.click(control.getByRole("button", { name: /2\. Second/ })); });
   expect(control.getByRole("button", { name: "Slide 1" })).toHaveAttribute("aria-current", "true");
   expect(control.getByRole("button", { name: "Slide 1" })).toHaveTextContent("Own slide");
+});
+
+test("a picture chosen for the standby screen shows whole, also on the projector", async () => {
+  const real = { url: URL.createObjectURL, revoke: URL.revokeObjectURL, create: HTMLCanvasElement.prototype.getContext, blob: HTMLCanvasElement.prototype.toBlob };
+  URL.createObjectURL = () => "blob:standby";
+  URL.revokeObjectURL = () => {};
+  global.createImageBitmap = async () => ({ width: 800, height: 600 });
+  HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} });
+  HTMLCanvasElement.prototype.toBlob = (done) => done(new Blob(["x"]));
+
+  const control = await page("/present?list=L1");
+  const projector = await page("/present/screen");
+  const shown = () => [...document.querySelectorAll("img")].filter((img) => img.src === "blob:standby").length;
+  // Not the key: jsdom has one window, and both pages would hear it.
+  const toggle = () => act(async () => { fireEvent.click(control.getByRole("button", { name: /Standby screen/ })); });
+  const file = new File(["x"], "fixed.png", { type: "image/png" });
+  await act(async () => { fireEvent.change(control.getByLabelText("Standby image file"), { target: { files: [file] } }); });
+  expect(shown()).toBe(0); // chosen, but the slide is still there
+  await toggle();
+  expect(shown()).toBe(2); // the control's preview and the projector
+  expect(projector.queryByText("Lyrics one")).toBeNull();
+  await act(async () => { fireEvent.click(control.getByRole("button", { name: "Reset standby image" })); });
+  expect(shown()).toBe(0);
+  await toggle();
+  expect(projector.getByText("Lyrics one")).toBeInTheDocument();
+
+  URL.createObjectURL = real.url;
+  URL.revokeObjectURL = real.revoke;
+  HTMLCanvasElement.prototype.getContext = real.create;
+  HTMLCanvasElement.prototype.toBlob = real.blob;
+  delete global.createImageBitmap;
 });
 
 test("nothing to show: says so instead of a blank page", async () => {

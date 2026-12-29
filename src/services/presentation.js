@@ -66,7 +66,7 @@ export function actionOfKey(event) {
   if ((key === " " || key === "Enter") && tag === "BUTTON") return null; // presses the button
   if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(key)) return "next";
   if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(key)) return "previous";
-  if (["b", "B", "."].includes(key)) return "black";
+  if (["b", "B", "."].includes(key)) return "standby";
   if (key === "Escape") return "close";
   return null;
 }
@@ -136,9 +136,9 @@ export async function startSlides(source) {
 
 // ---------------------------------------------------------------- background image
 
-// A picture chosen in place of the church's. Kept on this computer only (IndexedDB), for the next services.
+// Pictures chosen in place of the usual ones, for the slides and for the standby screen. Kept on this computer only (IndexedDB), for the next services.
 const BACKGROUND = "presentBackground";
-export const NO_BACKGROUND = { image: null, dim: 0.5 };
+export const NO_BACKGROUND = { image: null, dim: 0.5, standby: null };
 const MAX_SIDE = 1920;
 
 export async function loadBackground() {
@@ -152,7 +152,7 @@ export async function loadBackground() {
   }
 }
 
-/** { image: Blob or null, dim: 0 (as it is) to 1 (black) }. False when it could not be kept. */
+/** { image: Blob or null, dim: 0 (as it is) to 1 (black), standby: Blob or null }. False when it could not be kept. */
 export async function saveBackground(background) {
   try {
     await run(["cache"], "readwrite", ({ cache }) => cache.put(background, BACKGROUND));

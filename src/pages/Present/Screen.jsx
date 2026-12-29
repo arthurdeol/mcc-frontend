@@ -33,11 +33,12 @@ const Hint = styled.p`
  */
 export default function Screen() {
   const navigate = useNavigate();
-  const [shown, setShown] = useState({ slide: null, black: false });
+  const [shown, setShown] = useState({ slide: null, standby: false });
   const [background, setBackground] = useState(NO_BACKGROUND);
   const [fullScreen, setFullScreen] = useState(isFullScreen);
   const channel = useRef(null);
   const imageUrl = useImageUrl(background.image);
+  const standbyUrl = useImageUrl(background.standby);
 
   useEffect(() => {
     const title = document.title;
@@ -52,7 +53,7 @@ export default function Screen() {
       return undefined;
     }
     const opened = openChannel((message) => {
-      if (message.type === "show") setShown({ slide: message.slide, black: message.black });
+      if (message.type === "show") setShown({ slide: message.slide, standby: message.standby });
       if (message.type === "background") setBackground(message.background);
       if (message.type === "close") close();
       if (message.type === "ping") opened.send({ type: "hello" });
@@ -92,7 +93,7 @@ export default function Screen() {
       $hideCursor={fullScreen}
       onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
     >
-      <Slide slide={shown.slide} black={shown.black} imageUrl={imageUrl} dim={background.dim} />
+      <Slide {...shown} imageUrl={imageUrl} dim={background.dim} standbyUrl={standbyUrl} />
       {!fullScreen && <Hint>Move this window to the projector, then click it for full screen.</Hint>}
     </Full>
   );

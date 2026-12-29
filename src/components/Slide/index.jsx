@@ -58,6 +58,7 @@ const Text = styled.div`
 // service-worker.js, to open offline.
 const CHURCH_WITH_BAR = "/images/slides-background.webp";
 const CHURCH_PLAIN = "/images/slides-background-plain.webp";
+const STANDBY = CHURCH_PLAIN; // between the songs, unless another one is chosen
 const BAR = 10.2; // height of the bar, % of the picture
 
 const Bar = styled.div`
@@ -98,9 +99,17 @@ export function useImageUrl(image) {
 /**
  * One slide, filling the box it is in. slide: { lines, heading }, where the heading (the song's
  * title) is only on the first slide of a song. imageUrl: a picture in place of the church's.
+ * standby: the fixed picture instead of the slide, standbyUrl being one in place of the usual.
  */
-export default function Slide({ slide, imageUrl = null, dim = 0, black = false }) {
-  if (black) return <Frame />;
+export default function Slide({ slide, imageUrl = null, dim = 0, standby = false, standbyUrl = null }) {
+  if (standby) {
+    // One that was chosen shows whole: it may have words up to its edges.
+    return (
+      <Frame>
+        <img src={standbyUrl || STANDBY} alt="" style={{ objectFit: standbyUrl ? "contain" : "cover" }} />
+      </Frame>
+    );
+  }
   const { heading = "", lines = [] } = slide || {};
   const bar = heading ? BAR : 0;
   return (
