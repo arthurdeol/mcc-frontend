@@ -47,8 +47,8 @@ export async function loadSongs(params) {
 
 /**
  * Between the control window and the projector window, both of this browser. The control
- * window sends what to show, and "close"; the projector sends "hello" (opened, and if it is in
- * full screen), "bye" and the keys pressed on it. Never null: without support in the browser, sends nothing.
+ * window sends what to show, and "close"; the projector sends "hello" (opened), "bye" and the keys
+ * pressed on it. Never null: without support in the browser, sends nothing.
  */
 export function openChannel(onMessage) {
   if (typeof BroadcastChannel === "undefined") return { send() {}, close() {} };
@@ -67,76 +67,71 @@ export function actionOfKey(event) {
   if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(key)) return "next";
   if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(key)) return "previous";
   if (["b", "B", "."].includes(key)) return "black";
+  if (key === "Escape") return "close";
   return null;
 }
 
-const FULL_SCREEN = "mcc-full-screen";
+export const POSITION = "presentPosition"; // in sessionStorage: a reload goes on from the same slide
+
 const PROJECTOR = "mcc-projector";
+const CONTROL = "mcc-control";
+const SCREEN_PATH = "/present/screen";
 let projectorWindow = null;
+let startedAt = 0;
 
-export const isProjectorOpen = () => Boolean(projectorWindow && !projectorWindow.closed);
+/** Full screen lost now was not an Esc: the browser took it away when the control opened. */
+export const justStarted = () => Date.now() - startedAt < 1500;
 
-/** In the projector window: tells the window that opened it where it is, also after a reload. */
-export function greetOpener() {
-  window.opener?.postMessage(PROJECTOR, window.location.origin);
+export const isFullScreen = () => Boolean(document.fullscreenElement);
+/** This is a window opened only for the slides, or only for the control: it closes with them. */
+export const isProjectorWindow = () => window.name === PROJECTOR;
+export const isControlWindow = () => window.name === CONTROL;
+
+/** The slides are already on the projector, put there by this window or by the one that opened it. */
+export function isProjecting() {
+  return [projectorWindow, window.opener].some((other) => {
+    try {
+      return Boolean(other && !other.closed && other.location.pathname === SCREEN_PATH);
+    } catch {
+      return false; // of another site
+    }
+  });
 }
 
-/** In the control window: keeps the projector window that greets it. Returns how to stop. */
-export function findProjector() {
-  const onMessage = ({ origin, data, source }) => {
-    if (origin === window.location.origin && data === PROJECTOR) projectorWindow = source;
-  };
-  window.addEventListener("message", onMessage);
-  return () => window.removeEventListener("message", onMessage);
-}
+const placeOf = ({ availLeft, availTop, availWidth, availHeight }) =>
+  `left=${availLeft},top=${availTop},width=${availWidth},height=${availHeight}`;
 
 /**
- * Asks the projector window to fill its screen. A browser allows it only from a click or key, and
- * one click is worth one thing: the one that opens the window cannot also do this. So this must be
- * called from another click, which Chrome and Edge let this window hand over ("delegate").
+ * Starts the slides, in full screen from this same click. A browser never lets a new window open in
+ * full screen, so it is this one that goes, and what it must show next is returned:
+ * - "screen": it is on the projector, and the control opened in a new window on this screen;
+ * - "here": there is one screen (or both show the same), and the slides cover the control;
+ * - "window": this browser cannot do it, so the slides opened in a window, to be dragged and clicked;
+ * - null: the browser blocked it.
  */
-export function askFullScreen() {
-  if (!isProjectorOpen()) return;
+export async function startSlides(source) {
+  const page = document.documentElement;
+  const { isExtended } = window.screen;
   try {
-    projectorWindow.postMessage(FULL_SCREEN, {
-      targetOrigin: window.location.origin,
-      delegate: "fullscreen",
-    });
-  } catch {
-    // No click to hand over: the projector window still has its own hint.
-  }
-}
-
-/** In the projector window: when the control window asks for full screen. Returns how to stop. */
-export function onFullScreenAsked(goFullScreen) {
-  const onMessage = ({ origin, data }) => {
-    if (origin === window.location.origin && data === FULL_SCREEN) goFullScreen();
-  };
-  window.addEventListener("message", onMessage);
-  return () => window.removeEventListener("message", onMessage);
-}
-
-/**
- * Opens the projector window, on the second screen when the browser can tell where it is
- * (Chrome and Edge ask for permission). False when the browser blocked it.
- */
-export async function openProjector() {
-  let place = "width=1280,height=720";
-  try {
-    if (window.screen.isExtended && window.getScreenDetails) {
-      const { screens, currentScreen } = await window.getScreenDetails();
-      const other = screens.find((screen) => screen !== currentScreen);
-      if (other) {
-        // Not the whole screen: from that size, Chrome leaves a black border in full screen.
-        const [width, height] = [other.availWidth - 40, other.availHeight - 40];
-        place = `left=${other.availLeft + 20},top=${other.availTop + 20},width=${width},height=${height}`;
-      }
+    if (isExtended === false) {
+      await page.requestFullscreen();
+      return "here";
+    }
+    if (isExtended && window.getScreenDetails) {
+      const { screens, currentScreen } = await window.getScreenDetails(); // asks for permission
+      const place = placeOf(currentScreen); // before leaving it
+      await page.requestFullscreen({ screen: screens.find((screen) => screen !== currentScreen) });
+      startedAt = Date.now();
+      if (isControlWindow()) window.name = ""; // it is the projector now
+      if (window.open(`/present?${source}`, CONTROL, `popup,${place}`)) return "screen";
+      await document.exitFullscreen();
+      return null;
     }
   } catch {
-    // Not allowed: opens here, to be dragged to the projector.
+    // Not allowed, or the answer to the permission took longer than a click is worth.
   }
-  projectorWindow = window.open("/present/screen", PROJECTOR, `popup,${place}`);
-  return Boolean(projectorWindow);
+  projectorWindow = window.open(SCREEN_PATH, PROJECTOR, "popup,width=1280,height=720");
+  return projectorWindow ? "window" : null;
 }
 
 // ---------------------------------------------------------------- background image

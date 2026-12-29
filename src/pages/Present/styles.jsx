@@ -74,6 +74,15 @@ export const Page = styled.div`
   }
 `;
 
+/** The slide over the whole screen. */
+export const Full = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 2001; /* above the badge of the test site */
+  background: #000000;
+  cursor: ${({ $hideCursor }) => ($hideCursor ? "none" : "pointer")};
+`;
+
 export const Box = styled.div`
   aspect-ratio: 16 / 9;
   max-height: 48vh;

@@ -1,6 +1,7 @@
 import { render, screen, act, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import api from "../../services/api";
+import PresentButton from "../../components/PresentButton";
 import Present from ".";
 import Screen from "./Screen";
 
@@ -22,6 +23,7 @@ const realGet = api.get;
 let answer;
 beforeEach(() => {
   open.clear();
+  window.name = "mcc-projector"; // jsdom has one window for both pages; the projector minds its name
   sessionStorage.clear();
   global.BroadcastChannel = FakeChannel;
   answer = () => Promise.resolve({ data: { songs: SONGS.map((song) => ({ song })) } });
@@ -30,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   api.get = realGet;
   delete global.BroadcastChannel;
+  window.name = "";
 });
 
 const page = async (path) => {
@@ -38,6 +41,7 @@ const page = async (path) => {
     view = render(
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/song" element={<PresentButton source="list=L1" />} />
           <Route path="/present" element={<Present />} />
           <Route path="/present/screen" element={<Screen />} />
         </Routes>
@@ -50,9 +54,9 @@ const press = (key, target = window) => act(async () => { fireEvent.keyDown(targ
 
 test("the projector follows the control window through every song", async () => {
   const control = await page("/present?list=L1");
-  expect(control.getByText("The slides are not open on the projector")).toBeInTheDocument();
+  expect(control.getByText("Slides closed")).toBeInTheDocument();
   const projector = await page("/present/screen");
-  expect(control.getByText(/Slides open/)).toBeInTheDocument();
+  expect(control.getByText("Slides on the projector")).toBeInTheDocument();
   expect(projector.getByText("First")).toBeInTheDocument(); // the number is only for the operator
   expect(control.getByRole("button", { name: "1. 1 - First" })).toBeInTheDocument();
   expect(projector.getByText("Lyrics one")).toBeInTheDocument();
@@ -98,56 +102,103 @@ test("nothing to show: says so instead of a blank page", async () => {
   expect(await control.findByText(/No songs to present/)).toBeInTheDocument();
 });
 
-describe("the projector window", () => {
-  const realOpen = window.open;
-  let opened;
+describe("starting and closing the slides", () => {
+  const real = { open: window.open, close: window.close };
+  let asked; // what the browser was asked for, in order
+  let full;
+  const setFull = (is) => {
+    full = is;
+    document.dispatchEvent(new Event("fullscreenchange"));
+  };
+  const screens = (extended) => {
+    const [laptop, projector] = [
+      { availLeft: 0, availTop: 0, availWidth: 1600, availHeight: 860 },
+      { availLeft: 1600, availTop: 0, availWidth: 1920, availHeight: 1080 },
+    ];
+    Object.defineProperty(window.screen, "isExtended", { value: extended, configurable: true });
+    window.getScreenDetails = async () => ({ screens: [laptop, projector], currentScreen: laptop });
+    return projector;
+  };
   beforeEach(() => {
-    opened = { closed: false, asked: [], postMessage(...message) { this.asked.push(message); } };
-    window.open = () => opened;
+    asked = [];
+    full = false;
+    window.name = "";
+    Object.defineProperty(document, "fullscreenElement", { get: () => (full ? document.body : null), configurable: true });
+    document.documentElement.requestFullscreen = async (options) => { asked.push(["full", options]); setFull(true); };
+    document.exitFullscreen = async () => setFull(false);
+    window.open = (...args) => { asked.push(args); return {}; };
+    window.close = () => asked.push("closed");
   });
   afterEach(() => {
-    window.open = realOpen;
+    window.name = ""; // or the pages, as they leave, would close jsdom's window
+    Object.assign(window, real);
     delete document.fullscreenElement;
+    delete document.exitFullscreen;
+    delete document.documentElement.requestFullscreen;
+    delete window.screen.isExtended;
+    delete window.getScreenDetails;
   });
-  const setFull = (element) =>
-    act(async () => {
-      Object.defineProperty(document, "fullscreenElement", { value: element, configurable: true });
-      fireEvent(document, new Event("fullscreenchange"));
-    });
   const click = (view, name) =>
     act(async () => { fireEvent.click(view.getByRole("button", { name })); });
 
-  test("the first move asks for full screen; after an Esc, only the button does", async () => {
-    const control = await page("/present?list=L1");
-    await click(control, "Open slides");
-    await page("/present/screen");
-    await click(control, "Next");
-    expect(opened.asked).toEqual([
-      ["mcc-full-screen", { targetOrigin: window.location.origin, delegate: "fullscreen" }],
+  test("two screens: one click fills the projector and opens the control on this screen", async () => {
+    const projector = screens(true);
+    const view = await page("/song");
+    await click(view, "Present");
+    expect(asked).toEqual([
+      ["full", { screen: projector }],
+      ["/present?list=L1", "mcc-control", "popup,left=0,top=0,width=1600,height=860"],
     ]);
+    expect(view.queryByRole("button")).toBeNull(); // only the slide
 
-    await setFull(document.body);
-    expect(control.getByText("Slides in full screen")).toBeInTheDocument();
-    expect(control.queryByRole("button", { name: "Full screen" })).toBeNull();
-    await setFull(null); // Esc on the projector
-    expect(control.getByText("Slides open, not in full screen")).toBeInTheDocument();
-    await click(control, "Next");
-    expect(opened.asked).toHaveLength(1);
-    await click(control, "Full screen");
-    expect(opened.asked).toHaveLength(2);
+    const control = await page("/present?list=L1"); // what the new window shows
+    // jsdom has one document: the control thinks it is in full screen too, and shows a slide.
+    await act(async () => { setFull(false); }); // too soon to be an Esc: the slides stay, to be clicked
+    expect(control.getByText("Slides on the projector")).toBeInTheDocument();
+    expect(view.getByText(/Click here for full screen|click it for full screen/)).toBeInTheDocument();
+
+    const now = Date.now;
+    Date.now = () => now() + 5000;
+    await act(async () => { setFull(true); });
+    await act(async () => { setFull(false); }); // Esc on the projector
+    Date.now = now;
+    expect(control.getByText("Slides closed")).toBeInTheDocument();
   });
 
-  test("Close slides closes the projector window and offers to open it again", async () => {
-    const realClose = window.close;
-    let closed = 0;
-    window.close = () => { closed += 1; };
-    const control = await page("/present?list=L1");
+  test("one screen: one click shows the slide over everything, Esc shows the control", async () => {
+    screens(false);
+    const view = await page("/song");
+    await click(view, "Present");
+    expect(asked).toEqual([["full", undefined]]);
+    expect(view.getByText("Lyrics one")).toBeInTheDocument();
+    expect(view.queryByRole("button")).toBeNull();
+    await press("ArrowRight");
+    expect(view.getByText("Lyrics two")).toBeInTheDocument();
+    await act(async () => { setFull(false); });
+    expect(view.getByRole("button", { name: "Open slides" })).toBeInTheDocument();
+    expect(view.getByRole("button", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
+  });
+
+  test("a browser without that opens a window, which Close slides and Esc close", async () => {
+    const view = await page("/song");
+    await click(view, "Present");
+    expect(asked).toEqual([["/present/screen", "mcc-projector", "popup,width=1280,height=720"]]);
+    window.name = "mcc-projector";
     await page("/present/screen");
-    await click(control, "Close slides");
-    window.close = realClose;
-    expect(closed).toBe(1);
-    await act(async () => { fireEvent(window, new Event("pagehide")); }); // what closing does
-    expect(control.getByRole("button", { name: "Open slides" })).toBeInTheDocument();
-    expect(control.queryByRole("button", { name: "Close slides" })).toBeNull();
+    await click(view, "Close slides");
+    expect(asked.slice(1)).toEqual(["closed"]);
+    await act(async () => { setFull(true); });
+    await act(async () => { setFull(false); });
+    expect(asked.slice(1)).toEqual(["closed", "closed"]);
+  });
+
+  test("the control's own window closes with the slides", async () => {
+    window.name = "mcc-projector";
+    const projector = await page("/present/screen");
+    await page("/present?list=L1");
+    expect(projector.getByText("Lyrics one")).toBeInTheDocument();
+    window.name = "mcc-control";
+    await act(async () => { fireEvent(window, new Event("pagehide")); });
+    expect(asked).toEqual(["closed"]);
   });
 });

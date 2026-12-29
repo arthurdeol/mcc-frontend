@@ -1,20 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import Slide, { useImageUrl } from "../../components/Slide";
 import {
   NO_BACKGROUND,
   actionOfKey,
-  greetOpener,
-  onFullScreenAsked,
+  isFullScreen,
+  isProjectorWindow,
+  justStarted,
   openChannel,
 } from "../../services/presentation";
-
-const Full = styled.div`
-  position: fixed;
-  inset: 0;
-  background: #000000;
-  cursor: ${({ $fullScreen }) => ($fullScreen ? "none" : "pointer")};
-`;
+import { Full } from "./styles";
+import { goBack, useKeepAwake } from "./shared";
 
 const Hint = styled.p`
   position: absolute;
@@ -30,77 +27,73 @@ const Hint = styled.p`
   text-align: center;
 `;
 
-const isFull = () => Boolean(document.fullscreenElement);
-const goFullScreen = () => document.documentElement.requestFullscreen?.()?.catch(() => {});
-
-/** The projector's window: only the slide. Everything comes from the control window. */
+/**
+ * The projector: only the slide. Everything comes from the control window. Leaving the full screen
+ * (Esc) closes the slides: the window made for them closes, any other goes back to where it was.
+ */
 export default function Screen() {
+  const navigate = useNavigate();
   const [shown, setShown] = useState({ slide: null, black: false });
   const [background, setBackground] = useState(NO_BACKGROUND);
-  const [fullScreen, setFullScreen] = useState(false);
+  const [fullScreen, setFullScreen] = useState(isFullScreen);
   const channel = useRef(null);
   const imageUrl = useImageUrl(background.image);
 
   useEffect(() => {
+    const title = document.title;
     document.title = "MCC Praises - Projector";
-    let wasFull = false; // after Esc, the keys do not bring the full screen back
-    const greet = () => {
-      greetOpener();
-      opened.send({ type: "hello", full: isFull() });
+    const close = () => {
+      if (isProjectorWindow()) window.close();
+      else if (isFullScreen()) document.exitFullscreen(); // and then onFullScreen
+      else goBack(navigate);
     };
+    if (!isProjectorWindow() && !isFullScreen() && !justStarted()) {
+      close(); // reloaded: there is no full screen any more
+      return undefined;
+    }
     const opened = openChannel((message) => {
       if (message.type === "show") setShown({ slide: message.slide, black: message.black });
       if (message.type === "background") setBackground(message.background);
-      if (message.type === "ping") greet();
-      if (message.type === "close") window.close();
+      if (message.type === "close") close();
+      if (message.type === "ping") opened.send({ type: "hello" });
     });
     channel.current = opened;
-    greet();
-    const stopAsking = onFullScreenAsked(goFullScreen);
+    opened.send({ type: "hello" });
 
     const onKey = (event) => {
       const action = actionOfKey(event);
       if (!action) return;
       event.preventDefault();
-      if (!wasFull) goFullScreen();
-      opened.send({ type: "key", action });
+      if (action === "close") close();
+      else opened.send({ type: "key", action });
     };
     const onFullScreen = () => {
-      wasFull = true;
-      setFullScreen(isFull());
-      opened.send({ type: "hello", full: isFull() });
+      setFullScreen(isFullScreen());
+      const takenAway = justStarted() && !isProjectorWindow(); // stays, to be clicked
+      if (!isFullScreen() && !takenAway) close();
     };
     const onLeave = () => opened.send({ type: "bye" });
     window.addEventListener("keydown", onKey);
     window.addEventListener("pagehide", onLeave);
     document.addEventListener("fullscreenchange", onFullScreen);
     return () => {
+      document.title = title;
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pagehide", onLeave);
       document.removeEventListener("fullscreenchange", onFullScreen);
-      stopAsking();
       onLeave();
       opened.close();
     };
-  }, []);
-
-  // The computer must not turn the screen off during a long prayer.
-  useEffect(() => {
-    const keepAwake = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {});
-    };
-    keepAwake();
-    document.addEventListener("visibilitychange", keepAwake);
-    return () => document.removeEventListener("visibilitychange", keepAwake);
-  }, []);
+  }, [navigate]);
+  useKeepAwake();
 
   return (
     <Full
-      $fullScreen={fullScreen}
-      onClick={goFullScreen}
+      $hideCursor={fullScreen}
+      onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
     >
       <Slide slide={shown.slide} black={shown.black} imageUrl={imageUrl} dim={background.dim} />
-      {!fullScreen && <Hint>On the projector? Click here for full screen. If not, move this window there first.</Hint>}
+      {!fullScreen && <Hint>Move this window to the projector, then click it for full screen.</Hint>}
     </Full>
   );
 }

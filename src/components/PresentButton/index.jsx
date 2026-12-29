@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { LuPresentation } from "react-icons/lu";
 import { Button } from "../SharedListInApp/styles";
 import { isComputer } from "../../services/computer";
-import { isProjectorOpen, openProjector } from "../../services/presentation";
+import { POSITION, isProjecting, startSlides } from "../../services/presentation";
 
 // In a narrow window only the icon fits beside the others.
 const Label = styled.span`
@@ -13,16 +13,21 @@ const Label = styled.span`
 `;
 
 /**
- * Opens the projector window and the control of the slides of a song ("song=<id>"), a shared list ("list=<id>") or my list ("mine=1").
+ * Puts on the projector the slides of a song ("song=<id>"), a shared list ("list=<id>") or my list ("mine=1").
  * Only on computers: it needs a second screen.
  */
 export default function PresentButton({ source }) {
   const navigate = useNavigate();
   if (!isComputer()) return null;
 
-  function handleClick() {
-    if (!isProjectorOpen()) openProjector(); // one already open goes on, in full screen
-    navigate(`/present?${source}`);
+  async function handleClick() {
+    // Already projecting: only the songs change.
+    let started = null;
+    if (!isProjecting()) {
+      sessionStorage.removeItem(POSITION); // from the first slide
+      started = await startSlides(source);
+    }
+    navigate(started === "screen" ? "/present/screen" : `/present?${source}`);
   }
 
   return (
