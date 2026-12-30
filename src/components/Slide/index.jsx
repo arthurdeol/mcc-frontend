@@ -101,8 +101,32 @@ export function useImageUrl(image) {
   return url;
 }
 
+/** A slide that is a picture: whole, whatever its shape. picture: a Blob or an address. */
+function Picture({ picture }) {
+  const [url, setUrl] = useState(typeof picture === "string" ? picture : null);
+  useEffect(() => {
+    if (typeof picture === "string") {
+      setUrl(picture);
+      return undefined;
+    }
+    let left = false;
+    const created = URL.createObjectURL(picture);
+    const image = new Image();
+    image.src = created;
+    // The one before stays until this one is ready, so it never blinks.
+    Promise.resolve(image.decode?.())
+      .catch(() => {})
+      .then(() => !left && setUrl(created));
+    return () => {
+      left = true;
+      URL.revokeObjectURL(created);
+    };
+  }, [picture]);
+  return url && <img src={url} alt="" style={{ objectFit: "contain" }} />;
+}
+
 /**
- * One slide, filling the box it is in. slide: { lines, heading }, where the heading (the song's
+ * One slide, filling the box it is in. slide: { picture } (see Picture) or { lines, heading }, where the heading (the song's
  * title) is only on the first slide of a song. imageUrl: a picture in place of the church's.
  * standby: the fixed picture instead of the slide, standbyUrl being one in place of the usual.
  */
@@ -115,6 +139,7 @@ export default function Slide({ slide, imageUrl = null, dim = 0, standby = false
       </Frame>
     );
   }
+  if (slide?.picture) return <Frame><Picture picture={slide.picture} /></Frame>;
   const { heading = "", lines = [] } = slide || {};
   const bar = heading ? BAR : 0;
   return (

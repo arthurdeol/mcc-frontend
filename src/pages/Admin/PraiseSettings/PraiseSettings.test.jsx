@@ -4,20 +4,29 @@ import { AuthProvider } from "../../../AuthContext";
 import api from "../../../services/api";
 import PraiseSettings from ".";
 
+// The real one needs a browser; it is tried with a real PDF outside these tests.
+jest.mock("../../../services/pdfPictures", () => ({
+  picturesOfPdf: async (file) => {
+    if (file.name.includes("broken")) throw new Error("not a PDF");
+    return [new Blob(["page 1"]), new Blob(["page 2"])];
+  },
+}));
+
 const song = {
   songBookMapId: "s1", active: true, theme: "Worship", englishTitle: "Grace", englishSongBookNumber: "1",
   portugueseTitle: "", portugueseSongBookNumber: "", lyrics: "From the lyrics", chords: "", chordsKey: "C",
   chordsPdf: [], lyricsPdf: [], sheetMusicPdf: [], audioFile: [], gesturesFile: [],
 };
-const real = { put: api.put, post: api.post, fetch: window.fetch };
+const real = { put: api.put, post: api.post, delete: api.delete, fetch: window.fetch };
 let calls;
 beforeEach(() => {
   calls = [];
   api.put = async (url, body) => { calls.push(["PUT", url, body]); };
+  api.delete = async (url) => { calls.push(["DELETE", url]); };
   api.post = async (url, body) => { calls.push(["POST", url, body]); };
 });
 afterEach(() => {
-  Object.assign(api, { put: real.put, post: real.post });
+  Object.assign(api, { put: real.put, post: real.post, delete: real.delete });
   window.fetch = real.fetch;
 });
 
@@ -63,4 +72,68 @@ test("slides that were not changed are not sent", async () => {
 test("after a reload shows the saved slides, not the ones from when the list opened", async () => {
   await openPage({ slides: "Old" }, { slides: "Newer" });
   expect(field().value).toBe("Newer");
+});
+
+describe("special slides", () => {
+  const urls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  const realError = console.error;
+  beforeEach(() => {
+    URL.createObjectURL = () => "blob:page";
+    URL.revokeObjectURL = () => {};
+  });
+  afterEach(() => { console.error = realError; });
+  afterAll(() => { // only now: the page still uses them when it leaves
+    URL.createObjectURL = urls.create;
+    URL.revokeObjectURL = urls.revoke;
+  });
+  const choose = (name) =>
+    act(async () => {
+      fireEvent.change(screen.getByLabelText("Special slides file"), { target: { files: [new File(["x"], name)] } });
+    });
+  const pictureCalls = () => calls.filter(([, url]) => url.endsWith("/SlidePictures"));
+  const shown = () => screen.queryByRole("list", { name: "Special slides" })?.children.length || 0;
+  const saved = { slidePictures: [{ songBookMapFilesId: "f1", fileType: "SlidePicture", document: null }] };
+  const press = (name) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+
+  test("a PDF is shown at once and saved with the page, once", async () => {
+    await openPage({}, {});
+    expect(screen.queryByText(/Not projected/)).toBeNull();
+    await choose("song.pdf");
+    expect(shown()).toBe(2);
+    expect(screen.getByText(/2 new slides.*Apply Settings/)).toBeInTheDocument();
+    expect(screen.getByText(/Not projected: the special slides/)).toBeInTheDocument();
+    expect(pictureCalls()).toEqual([]);
+    await save();
+    await save();
+    expect(pictureCalls()).toHaveLength(1);
+    const [method, url, form] = pictureCalls()[0];
+    expect([method, url]).toEqual(["PUT", "/SongBookMap/s1/SlidePictures"]);
+    expect(form.getAll("pictures").map((picture) => picture.name)).toEqual(["slide-1", "slide-2"]);
+    expect(shown()).toBe(2);
+    expect(JSON.parse(calls.find(([, to]) => to === "/log")[2].log).change).toContain("special slides");
+  });
+
+  test("the saved ones show, and can be removed or not", async () => {
+    await openPage({}, saved);
+    expect(document.querySelector("img[src$='/SongBookMapFiles/f1/Content']")).toBeInTheDocument();
+    await save();
+    expect(pictureCalls()).toEqual([]);
+    await press("Remove special slides");
+    expect(shown()).toBe(0);
+    await press("Undo");
+    expect(shown()).toBe(1);
+    await press("Remove special slides");
+    await save();
+    expect(pictureCalls()).toEqual([["DELETE", "/SongBookMap/s1/SlidePictures"]]);
+  });
+
+  test("a PowerPoint, or a PDF that cannot be read, says what to do", async () => {
+    await openPage({}, saved);
+    await choose("song.pptx");
+    expect(screen.getByText(/not a PDF.*Save as > PDF/)).toBeInTheDocument();
+    console.error = () => {};
+    await choose("broken.pdf");
+    expect(screen.getByText(/Could not read this PDF/)).toBeInTheDocument();
+    expect(shown()).toBe(1);
+  });
 });

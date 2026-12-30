@@ -1,47 +1,16 @@
-import styled from "styled-components";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Slide from "../Slide";
 import { draftFromLyrics, hasChorus, slidesFromText } from "../../services/slides";
+import { Drafts, Help, Previews, title } from "./styles";
 
-const title = { margin: "0 0 8px", color: "var(--color-dark-gray)" };
-
-const Help = styled.p`
-  margin-bottom: 12px;
-  font-size: 0.9rem;
-  color: var(--color-dark-gray);
-`;
-
-const Drafts = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
-
-  button {
-    padding: 8px 12px;
-    border: 1px solid var(--color-gray);
-    border-radius: 8px;
-    background: var(--color-background-white);
-    cursor: pointer;
-  }
-`;
-
-const Previews = styled.ol`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 10px;
-  list-style: none;
-
-  li > div {
-    aspect-ratio: 16 / 9;
-    border-radius: 6px;
-  }
-`;
-
-/** Editor of the text projected in the service, with every slide as it will look. */
-export default function SlidesField({ value, onChange, lyrics, heading }) {
+/**
+ * Editor of the text projected in the service, with every slide as it will look.
+ * replaced: the song has special slides, so this text is not projected.
+ */
+export default function SlidesField({ value, onChange, lyrics, heading, replaced = false }) {
   const slides = slidesFromText(value.trim() ? value : draftFromLyrics(lyrics));
+  const written = value.trim() ? "How it will be projected" : "Without a slides text, the lyrics are projected";
 
   function startFrom(options) {
     const draft = draftFromLyrics(lyrics, options);
@@ -80,7 +49,7 @@ export default function SlidesField({ value, onChange, lyrics, heading }) {
         {slides.length > 0 && (
           <div className="preview-column">
             <Typography sx={title} component="h2">
-              {value.trim() ? "How it will be projected" : "Without a slides text, the lyrics are projected"}
+              {replaced ? "Not projected: the special slides below are used" : written}
             </Typography>
             <Previews>
               {slides.map((lines, i) => (

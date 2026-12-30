@@ -17,6 +17,7 @@
 
 import { run, withTimeout } from "./deviceDb";
 import { API_URL } from "../config";
+import { isComputer } from "./computer";
 
 const API = API_URL;
 
@@ -43,6 +44,7 @@ const FILE_LISTS = [
   "sheetMusicPdf",
   "gesturesFile",
   "audioFile",
+  "slidePictures",
 ];
 
 /** The files of a song that are downloaded on their own (no content inside the song). */
@@ -55,11 +57,12 @@ export function filesOf(song) {
 /**
  * The files of a song the site shows, so the ones worth downloading and keeping: not
  * the lyrics/chords files when the song is set to show text (flagLyrics/flagChords),
- * and not audio (never shown as a file).
+ * not audio (never shown as a file), and the special slides only where there is projection.
  */
 export function filesShown(song) {
   return filesOf(song).filter((file) => {
     if (file.fileType === "Audio") return false;
+    if (file.fileType === "SlidePicture") return isComputer();
     if (file.fileType === "Lyrics" && song.flagLyrics) return false;
     if (file.fileType === "Chords" && song.flagChords) return false;
     return true;

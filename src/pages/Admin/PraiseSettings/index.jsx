@@ -11,6 +11,7 @@ import Modal from "@mui/material/Modal";
 import DeleteModal from "../../../components/DeleteModal";
 import LyricsField from "../../../components/LyricsField";
 import SlidesField from "../../../components/SlidesField";
+import SpecialSlidesField from "../../../components/SpecialSlidesField";
 import ChordsField from "../../../components/ChordsField";
 import Typography from "@mui/material/Typography";
 import FormControl from "@mui/material/FormControl";
@@ -122,6 +123,8 @@ export default function PraiseSettings() {
 
   const [slidesContent, setSlidesContent] = useState(praiseData.slides || "");
   const [savedSlides, setSavedSlides] = useState(praiseData.slides || "");
+  const [savedPictures, setSavedPictures] = useState([]); // special slides: addresses or Blobs
+  const [newPictures, setNewPictures] = useState(null); // see SpecialSlidesField
   const [lyricsContent, setLyricsContent] = useState(
     praiseData.lyrics !== "null" && praiseData.lyrics ? praiseData.lyrics : ""
   );
@@ -154,6 +157,11 @@ export default function PraiseSettings() {
       // unless they are already being changed here.
       const fresh = louvorData.slides || "";
       setSavedSlides(fresh);
+      setSavedPictures(
+        (louvorData.slidePictures || []).map(
+          (file) => `${API_URL}/SongBookMapFiles/${file.songBookMapFilesId}/Content`
+        )
+      );
       setSlidesContent((now) => (now === (praiseData.slides || "") ? fresh : now));
     }
     fetchData();
@@ -330,13 +338,19 @@ export default function PraiseSettings() {
         await api.put(`/SongBookMap/${praiseId}/Slides`, { slides: slidesContent });
         setSavedSlides(slidesContent);
       }
+      const picturesChanged = newPictures !== null;
+      if (picturesChanged) {
+        await savePictures(newPictures);
+        setSavedPictures(newPictures);
+        setNewPictures(null);
+      }
       handleClickSnackbar({});
       setSnackbarData({
         status: "success",
         message: "Settings applied with Success",
         time: 2000,
       });
-      sendHistory(formData, slidesChanged);
+      sendHistory(formData, slidesChanged, picturesChanged);
     } catch (error) {
       handleClickSnackbar({});
       setSnackbarData({
@@ -347,10 +361,19 @@ export default function PraiseSettings() {
     }
   }
 
-  async function sendHistory(formData, slidesChanged) {
+  function savePictures(pictures) {
+    const url = `/SongBookMap/${praiseId}/SlidePictures`;
+    if (pictures.length === 0) return api.delete(url);
+    const form = new FormData();
+    pictures.forEach((picture, i) => form.append("pictures", picture, `slide-${i + 1}`));
+    return api.put(url, form);
+  }
+
+  async function sendHistory(formData, slidesChanged, picturesChanged) {
     const user = JSON.parse(localStorage.getItem("user"));
     let changes = verifyChangings(formData);
     if (slidesChanged) changes.push("slides");
+    if (picturesChanged) changes.push("special slides");
 
     const log = JSON.stringify({
       title: louvor.englishTitle ? louvor.englishTitle : louvor.portugueseTitle,
@@ -731,7 +754,10 @@ export default function PraiseSettings() {
             onChange={setSlidesContent}
             lyrics={lyricsContent}
             heading={titleOf({ englishTitle, portugueseTitle }).title}
+            replaced={(newPictures || savedPictures).length > 0}
           />
+          <br></br>
+          <SpecialSlidesField saved={savedPictures} changed={newPictures} onChange={setNewPictures} />
           <br></br>
 
           {/* --------------------- Already saved SVGs ----------------------------------- */}

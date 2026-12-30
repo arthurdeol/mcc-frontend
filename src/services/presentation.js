@@ -1,7 +1,7 @@
 import api from "./api";
 import { loadSharedList, saveSharedList } from "./sharedListCache";
 import { loadSongFromTexts } from "./songTextsCache";
-import { loadSong as loadSavedSong, saveSong } from "./songCache";
+import { getSongFile, loadSong as loadSavedSong, saveSong } from "./songCache";
 import { run, withTimeout } from "./deviceDb";
 
 // A bad connection must not hold the service: after this, what is on the device is used.
@@ -11,21 +11,25 @@ const WAIT = { timeout: 10000 };
 async function loadSong(id) {
   try {
     const { data } = await api.get(`/SongBookMap/${id}/Details`, WAIT);
-    saveSong(id, data);
+    await saveSong(id, data); // before its special slides, which are kept with it
     return data;
   } catch {
     return (await loadSavedSong(id)) || loadSongFromTexts(id);
   }
 }
 
+/** The songs of a shared list come without their files: the special slides are in the song itself. */
+const withFiles = (songs) =>
+  Promise.all(songs.map(async (song) => ({ ...(await loadSong(song.songBookMapId)), ...song })));
+
 async function songsOfList(id) {
   try {
     const { data } = await api.get(`/SongBookMapList/${id}`, WAIT);
     saveSharedList(id, data);
-    return data.songs.map((item) => item.song);
+    return withFiles(data.songs.map((item) => item.song));
   } catch {
     const saved = await loadSharedList(id);
-    return saved ? saved.songs.map((item) => item.song) : [];
+    return saved ? withFiles(saved.songs.map((item) => item.song)) : [];
   }
 }
 
@@ -34,13 +38,35 @@ function songsOfMyList() {
   return Promise.all(saved.map((song) => loadSong(song.songBookMapId)));
 }
 
+const PICTURES_WAIT = 20000;
+
+/**
+ * The song with its special slides ("pictures", Blobs), when it has them. Without internet and
+ * never downloaded here, it goes on with its text ("picturesMissing").
+ */
+async function withPictures(song) {
+  if (!song?.slidePictures?.length) return song;
+  let timer;
+  const tooLong = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("too long")), PICTURES_WAIT);
+  });
+  try {
+    const files = song.slidePictures.map((file) => getSongFile(song.songBookMapId, file));
+    return { ...song, pictures: await Promise.race([Promise.all(files), tooLong]) };
+  } catch {
+    return { ...song, picturesMissing: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The songs to project, in order: ?song=<id>, ?list=<shared list id> or ?mine=1. */
 export async function loadSongs(params) {
   let songs = [];
   if (params.get("song")) songs = [await loadSong(params.get("song"))];
   else if (params.get("list")) songs = await songsOfList(params.get("list"));
   else if (params.get("mine")) songs = await songsOfMyList();
-  return songs.filter(Boolean);
+  return Promise.all(songs.filter(Boolean).map(withPictures));
 }
 
 // ---------------------------------------------------------------- the two windows

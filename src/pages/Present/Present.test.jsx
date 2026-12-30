@@ -127,6 +127,57 @@ test("a picture chosen for the standby screen shows whole, also on the projector
   delete global.createImageBitmap;
 });
 
+describe("special slides", () => {
+  const real = { fetch: global.fetch, url: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  let downloads; // address -> what comes
+  beforeEach(() => {
+    URL.createObjectURL = (blob) => `blob:${blob.name}`;
+    URL.revokeObjectURL = () => {};
+    downloads = { p1: { name: "p1" }, p2: { name: "p2" } };
+    global.fetch = async (url) => {
+      const blob = downloads[url.match(/SongBookMapFiles\/(\w+)\/Content/)[1]];
+      return { ok: Boolean(blob), blob: async () => blob };
+    };
+    api.get = async (url) => {
+      if (url.includes("SongBookMapList")) return { data: { songs: SONGS.map((song) => ({ song })) } };
+      const song = SONGS.find(({ songBookMapId }) => url === `/SongBookMap/${songBookMapId}/Details`);
+      const files = ["p1", "p2"].map((id) => ({ songBookMapFilesId: id, fileType: "SlidePicture" }));
+      return { data: { ...song, slidePictures: song.songBookMapId === "s2" ? files : [] } };
+    };
+  });
+  afterAll(() => { // only now: the pages still use them when they leave
+    global.fetch = real.fetch;
+    URL.createObjectURL = real.url;
+    URL.revokeObjectURL = real.revoke;
+  });
+
+  test("are projected in place of the text, among the other songs of a list", async () => {
+    const control = await page("/present?list=L1");
+    const projector = await page("/present/screen");
+    const shown = () => {
+      const [img] = document.querySelectorAll("img[src^='blob:']");
+      return projector.queryByText(/Lyrics|Third|Own slide/)?.textContent || (img && "a picture");
+    };
+    const pictures = () => [...document.querySelectorAll("img[src^='blob:']")].map((img) => img.getAttribute("src"));
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      await act(async () => { fireEvent.click(control.getByRole("button", { name: "Next" })); });
+      seen.push(shown());
+      // the slide now, in the control and on the projector
+      if (i === 1) expect(pictures().filter((src) => src === "blob:p1").length).toBeGreaterThanOrEqual(3);
+    }
+    expect(seen).toEqual(["Lyrics two", "a picture", "a picture", "Third"]);
+    expect(control.queryByText("Own slide")).toBeNull();
+  });
+
+  test("that cannot be downloaded give way to the text, and the operator is told", async () => {
+    delete downloads.p2;
+    const control = await page("/present?song=s2");
+    expect(control.getByRole("button", { name: /Second.*Special slides not loaded/ })).toBeInTheDocument();
+    expect(control.getByRole("button", { name: "Slide 1" })).toHaveTextContent("Own slide");
+  });
+});
+
 test("nothing to show: says so instead of a blank page", async () => {
   answer = () => Promise.reject(new Error("offline"));
   const control = await page("/present?list=L1");
