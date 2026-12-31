@@ -4,6 +4,8 @@ import { piecesOf } from "../../services/slides";
 import Clip from "./Clip";
 
 const YELLOW = "#ffd352"; // the title and the instructions; what is sung is white
+const ANSWER = "#8fe3a1"; // what some sing over the others, in parentheses
+const GRAY = "#a9b1bf";
 
 // Every measure is relative to the slide itself (cqw/cqh), so the projector and the small
 // previews show exactly the same thing.
@@ -52,6 +54,20 @@ const Text = styled.div`
   .instruction {
     color: ${YELLOW};
   }
+
+  .answer {
+    color: ${ANSWER};
+  }
+`;
+
+const End = styled.div`
+  position: absolute;
+  right: 2.5cqw;
+  bottom: 2.5cqh;
+  font-size: 2.8cqh;
+  line-height: 1;
+  text-transform: none;
+  color: ${GRAY};
 `;
 
 // The church's picture, used unless another one is chosen: with a bar on top for the title,
@@ -127,8 +143,8 @@ function Picture({ picture }) {
 }
 
 /**
- * One slide, filling the box it is in. slide: { picture } (see Picture) or { lines, heading }, where the heading (the song's
- * title) is only on the first slide of a song. imageUrl: a picture in place of the church's.
+ * One slide, filling the box it is in. slide: { picture } (see Picture) or { lines, heading, end }, where the
+ * heading (the song's title) is only on the first slide of a song and end only on the last. imageUrl: a picture in place of the church's.
  * standby: the fixed picture instead of the slide, standbyUrl being one in place of the usual.
  * moving: a slide with animations ({ clip }) plays; without it, its picture shows.
  */
@@ -148,7 +164,7 @@ export default function Slide({ slide, imageUrl = null, dim = 0, standby = false
   }
   if (standby) return <Frame>{standbyPicture}</Frame>;
   if (slide?.picture) return <Frame><Picture picture={slide.picture} /></Frame>;
-  const { heading = "", lines = [] } = slide || {};
+  const { heading = "", lines = [], end = false } = slide || {};
   const bar = heading ? BAR : 0;
   return (
     <Frame>
@@ -175,8 +191,8 @@ export default function Slide({ slide, imageUrl = null, dim = 0, standby = false
           <div>
             {lines.map((line, i) => (
               <div key={i}>
-                {piecesOf(line).map(({ text, instruction }) => (
-                  <span key={text} className={instruction ? "instruction" : undefined}>
+                {piecesOf(line).map(({ text, kind }, at) => (
+                  <span key={at} className={kind}>
                     {text}
                   </span>
                 ))}
@@ -185,6 +201,7 @@ export default function Slide({ slide, imageUrl = null, dim = 0, standby = false
           </div>
         </Text>
       )}
+      {end && <End>End</End>}
     </Frame>
   );
 }

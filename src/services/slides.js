@@ -31,7 +31,7 @@ function readBlock(text) {
     const title = line.match(/\[(chorus|final)\](.*)/);
     if (title) part = `${title[1] === "chorus" ? "Chorus" : "Final"} ${title[2].trim()}`.trim();
     // Instructions to who plays ("Repeat song", "Rhythm: ...") are not for the slides.
-    if (title || /\[(intro|instrumental|b|repeat[^\]]*)\]/.test(line)) continue;
+    if (title || /\[(intro|b|repeat[^\]]*)\]/.test(line)) continue;
     line = line
       .replace(/\[@\]/g, "")
       .replace(/\[([MW])\]\s*/g, "$1: ")
@@ -101,14 +101,15 @@ function slidesOfBlock({ part, lines, repeat }) {
 }
 
 const isChorus = (block) => Boolean(block?.part?.startsWith("Chorus"));
+const isInstrumental = (block) => block.lines.every((line) => /^\[instrumental\]$/i.test(line));
 
 /** After the chorus is first sung, again after each verse. Not after the ending. */
 function withChorusBack(blocks) {
   const first = blocks.findIndex(isChorus);
   if (first === -1) return blocks;
   return blocks.flatMap((block, i) => {
-    const comesBack =
-      i > first && !block.part && !isChorus(blocks[i + 1]);
+    const following = blocks.slice(i + 1).find((other) => !isInstrumental(other));
+    const comesBack = i > first && !block.part && !isInstrumental(block) && !isChorus(following);
     return comesBack ? [block, blocks[first]] : [block];
   });
 }
@@ -133,29 +134,56 @@ export const slidesFromText = (slides) =>
 
 const WHO = "chorus|final|ending|bridge|verse|men|women|all|everyone|sing|repeat";
 const INSTRUCTION = new RegExp(
-  "^(?:\\[.+\\]" + // [anything in brackets]
+  "^(?:\\[[^\\]]+\\]" + // [anything in brackets]
     `|(?:${WHO})(?: (?:the )?(?:chorus|verse|song|bridge))?(?: \\d+)?(?: ?\\(.*\\)| ?\\d* ?x)?:?` +
     "|\\(?\\d+ ?x\\)?)$",
   "i"
 );
 
+// The same in the middle of what is sung: "(final 2x)", "(chorus)", "(to repeat)".
+const NOTE = new RegExp(`^\\((?:.*\\b\\d+ ?x\\b.*|(?:(?:${WHO}|the|to|omit|before)\\b ?)+)\\)$`, "i");
+
+// "[anything]" and "(what the others answer)", which may go on in the next line.
+const MARKED = /(\[[^\]]+\]|\([^()]*(?:\)|$)|^[^()]*\))/;
+const BLANK = /^\[blank(?: line)?\]$/i;
+
+function kindOf(text) {
+  if (text.startsWith("[") || NOTE.test(text)) return "instruction";
+  return text.startsWith("(") || text.endsWith(")") ? "answer" : "sung";
+}
+const withoutBrackets = (text) => text.replace(/^\[(.+)\]$/, "$1");
+
 /**
- * What a line of a slide has: { text, instruction } pieces. Instructions (in another color)
- * are lines like "Chorus", "Sing 2x" or "[anything in brackets]", a "Men:" / "W:" in the
- * beginning and a "(2x)" at the end.
+ * What a line of a slide has: { text, kind } pieces, each kind in its color.
+ * - "instruction": lines like "Chorus", "Sing 2x" or "[anything in brackets]", a "Men:" / "W:" in
+ *   the beginning and a "(2x)" at the end;
+ * - "answer": what some sing over the others, "(in parentheses)";
+ * - "sung": all the rest.
+ * "[blank]" is an empty line, since a line really empty starts another slide.
  */
 export function piecesOf(line) {
-  if (INSTRUCTION.test(line)) {
-    return [{ text: line.replace(/^\[(.+)\]$/, "$1"), instruction: true }];
-  }
+  if (BLANK.test(line)) return [{ text: "\u00a0", kind: "sung" }];
+  if (INSTRUCTION.test(line)) return [{ text: withoutBrackets(line), kind: "instruction" }];
   const [, who, sung, times] = line.match(
-    /^((?:M|W|M\/W|Men|Women|All): *)?(.*?)( *\(?\d+ ?x\)?)?$/i
+    /^((?:M|W|M\/W|Men|Women|All): *)?(.*?)( *(?:\(\d+ ?x\)|\d+ ?x))?$/i
   );
   return [
-    { text: who, instruction: true },
-    { text: sung, instruction: false },
-    { text: times, instruction: true },
+    { text: who, kind: "instruction" },
+    ...sung.split(MARKED).map((text) => ({ text: withoutBrackets(text), kind: kindOf(text) })),
+    { text: times, kind: "instruction" },
   ].filter((piece) => piece.text);
+}
+
+/**
+ * The slides of a text: { lines }. The first one also has the title ({ heading }), and is alone when
+ * there is no text; the last one says that the song ends there ({ end }).
+ */
+export function slidesWithTitle(text, heading) {
+  const slides = slidesFromText(text).map((lines) => ({ lines }));
+  if (slides.length === 0) return [{ heading, lines: [] }];
+  slides[0].heading = heading;
+  slides[slides.length - 1].end = true;
+  return slides;
 }
 
 /** The title and number of a song, in English when it has an English title. */
@@ -166,8 +194,7 @@ export function titleOf(song) {
 }
 
 /**
- * The slides of a song: { lines }, from its own slides text or, without one, the lyrics. The
- * first one also has the title ({ heading, lines }); it is alone when the song has no text.
+ * The slides of a song (see slidesWithTitle), from its own slides text or, without one, the lyrics.
  * A song with special slides ("pictures", see presentation.js) has only them: { picture }, and also
  * { clip } when they move, which is where the slide is in the video of the song (see Clip).
  */
@@ -181,6 +208,5 @@ export function slidesOfSong(song) {
     }));
   }
   const text = song.slides?.trim() ? song.slides : draftFromLyrics(song.lyrics);
-  const [first = [], ...others] = slidesFromText(text);
-  return [{ heading: titleOf(song).title, lines: first }, ...others.map((lines) => ({ lines }))];
+  return slidesWithTitle(text, titleOf(song).title);
 }
