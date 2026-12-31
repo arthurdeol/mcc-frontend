@@ -212,7 +212,8 @@ export default function Present() {
           {notice || (projector ? "Slides on the projector" : "Slides closed")}
         </span>
         <PictureButton
-          name="Slides image"
+          name="slide background"
+          locked={projector}
           chosen={background.image}
           onFile={(file) => handlePicture("image", file)}
           onReset={() => changeBackground({ ...background, image: null })}
@@ -236,7 +237,8 @@ export default function Present() {
           </label>
         )}
         <PictureButton
-          name="Standby image"
+          name="standby image"
+          locked={projector}
           chosen={background.standby}
           onFile={(file) => handlePicture("standby", file)}
           onReset={() => changeBackground({ ...background, standby: null })}
