@@ -50,7 +50,7 @@ test("a link opens its page, new even when the same page is open", async () => {
   expect(removed).toBe(true);
 });
 
-test("only the app has the share sheet of the iPhone, with the same text as WhatsApp", async () => {
+test("only the app has the share sheet of the iPhone, with the same text as WhatsApp", () => {
   const dialog = <ShareLinkModal openModal onCloseModal={() => {}} heading="Share" link="L" whatsAppText="Songs L" />;
   const { unmount } = render(dialog);
   expect(screen.queryByRole("button", { name: "Share by another app" })).toBeNull();
@@ -60,7 +60,7 @@ test("only the app has the share sheet of the iPhone, with the same text as What
   window.mccApp = { share: (content) => shared.push(content) };
   expect(isInstalledApp()).toBe(true);
   render(dialog);
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Share by another app" })); });
+  fireEvent.click(screen.getByRole("button", { name: "Share by another app" }));
   expect(shared).toEqual([{ text: "Songs L" }]);
 });
 
