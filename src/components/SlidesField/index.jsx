@@ -25,9 +25,9 @@ export default function SlidesField({ value, onChange, lyrics, heading, replaced
           <Typography sx={title} component="h2">Slides:</Typography>
           <Help>
             A blank line starts a new slide. Write the chorus again wherever it comes back.
-            Lines like Chorus or Sing 2x show in yellow, and so does anything in [brackets], like
-            [instrumental]. What is in (parentheses) shows in green. For an empty line inside a
-            slide, write [blank].
+            Lines like Chorus or Sing 2x show in yellow, and so does anything in (parentheses) or
+            [brackets], like [instrumental]. Write [M] or [W] at the end of the line for who sings:
+            the ones who answer show in yellow. For an empty line inside a slide, write [blank].
           </Help>
           {lyrics && (
             <Drafts>

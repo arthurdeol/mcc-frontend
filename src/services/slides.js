@@ -34,9 +34,12 @@ function readBlock(text) {
     if (title || /\[(intro|b|repeat[^\]]*)\]/.test(line)) continue;
     line = line
       .replace(/\[@\]/g, "")
-      .replace(/\[([MW])\]\s*/g, "$1: ")
       .replace(/\s*[}|]\s*(\d+)\s*x\s*$/i, " ($1x)") // a brace typed by hand
       .trim();
+    // Who sings comes after what they sing: "[W]Holy [M](holy)" is "Holy [W] (holy) [M]".
+    if (!/\[[MW]\](?: *\(\d+x\))?$/i.test(line)) {
+      line = line.replace(/\[([MW])\]\s*([^[]+?)\s*(?=\[|$)/gi, "$2 [$1] ").trim();
+    }
     if (line) lines.push(line);
   }
   closeGroup();
@@ -101,7 +104,18 @@ function slidesOfBlock({ part, lines, repeat }) {
 }
 
 const isChorus = (block) => Boolean(block?.part?.startsWith("Chorus"));
-const isInstrumental = (block) => block.lines.every((line) => /^\[instrumental\]$/i.test(line));
+const INSTRUMENTAL = /^\[instrumental\]$/i;
+const isInstrumental = ({ lines }) => lines.every((line) => INSTRUMENTAL.test(line));
+
+/** It does not need a slide of its own: it goes below what is sung before it. */
+function joinInstrumental(slides) {
+  const joined = [];
+  for (const lines of slides) {
+    if (joined.length > 0 && isInstrumental({ lines })) joined.push([...joined.pop(), "[blank]", ...lines]);
+    else joined.push(lines);
+  }
+  return joined;
+}
 
 /** After the chorus is first sung, again after each verse. Not after the ending. */
 function withChorusBack(blocks) {
@@ -117,9 +131,10 @@ function withChorusBack(blocks) {
 /** A first version of the slides text, made from the lyrics, to be changed by hand. */
 export function draftFromLyrics(lyrics, { chorusAfterVerses = false } = {}) {
   const blocks = readBlocks(lyrics);
-  return (chorusAfterVerses ? withChorusBack(blocks) : blocks)
+  const slides = (chorusAfterVerses ? withChorusBack(blocks) : blocks)
     .flatMap(separateRepeat)
-    .flatMap(slidesOfBlock)
+    .flatMap(slidesOfBlock);
+  return joinInstrumental(slides)
     .map((lines) => lines.join("\n"))
     .join("\n\n");
 }
@@ -140,38 +155,53 @@ const INSTRUCTION = new RegExp(
   "i"
 );
 
-// The same in the middle of what is sung: "(final 2x)", "(chorus)", "(to repeat)".
-const NOTE = new RegExp(`^\\((?:.*\\b\\d+ ?x\\b.*|(?:(?:${WHO}|the|to|omit|before)\\b ?)+)\\)$`, "i");
-
-// "[anything]" and "(what the others answer)", which may go on in the next line.
+// "[anything]" and "(what is answered)", which may go on in the next line.
 const MARKED = /(\[[^\]]+\]|\([^()]*(?:\)|$)|^[^()]*\))/;
+const isMarked = (text) => /^[[(]|\)$/.test(text);
 const BLANK = /^\[blank(?: line)?\]$/i;
 
-function kindOf(text) {
-  if (text.startsWith("[") || NOTE.test(text)) return "instruction";
-  return text.startsWith("(") || text.endsWith(")") ? "answer" : "sung";
-}
-const withoutBrackets = (text) => text.replace(/^\[(.+)\]$/, "$1");
+const yellow = (text) => ({
+  text: text.replace(/^\[(.+)\]$/, "$1"),
+  yellow: true,
+  ...(INSTRUMENTAL.test(text) && { italic: true }),
+});
 
-/**
- * What a line of a slide has: { text, kind } pieces, each kind in its color.
- * - "instruction": lines like "Chorus", "Sing 2x" or "[anything in brackets]", a "Men:" / "W:" in
- *   the beginning and a "(2x)" at the end;
- * - "answer": what some sing over the others, "(in parentheses)";
- * - "sung": all the rest.
- * "[blank]" is an empty line, since a line really empty starts another slide.
- */
-export function piecesOf(line) {
-  if (BLANK.test(line)) return [{ text: "\u00a0", kind: "sung" }];
-  if (INSTRUCTION.test(line)) return [{ text: withoutBrackets(line), kind: "instruction" }];
-  const [, who, sung, times] = line.match(
+/** Instructions and answers in yellow: "Men: Holy (holy) (2x)" sings only the first "Holy" in white. */
+function piecesOfText(text) {
+  const [, who = "", sung, times = ""] = text.match(
     /^((?:M|W|M\/W|Men|Women|All): *)?(.*?)( *(?:\(\d+ ?x\)|\d+ ?x))?$/i
   );
   return [
-    { text: who, kind: "instruction" },
-    ...sung.split(MARKED).map((text) => ({ text: withoutBrackets(text), kind: kindOf(text) })),
-    { text: times, kind: "instruction" },
+    yellow(who),
+    ...sung.split(MARKED).map((part) => (isMarked(part) ? yellow(part) : { text: part })),
+    yellow(times),
   ].filter((piece) => piece.text);
+}
+
+/** "Holy [M] holy [W]" as [{ text: "Holy ", voice: "[M]" }, { text: " holy ", voice: "[W]" }]. */
+function voicesOf(line) {
+  const parts = line.split(/(\[[MW]\])/i);
+  return parts.flatMap((text, i) => (i % 2 ? [] : [{ text, voice: parts[i + 1]?.toUpperCase() }]));
+}
+
+/**
+ * What each line of a slide has: { text, yellow, italic } pieces. In yellow: lines like "Chorus" or
+ * "Sing 2x", "[anything in brackets]", "(what is answered)", and who sings, [M] or [W], after what
+ * they sing. When both sing in a slide, so is all that the second voice sings.
+ * "[blank]" is an empty line, since a line really empty starts another slide.
+ */
+export function piecesOf(lines) {
+  const first = lines.flatMap(voicesOf).find(({ text, voice }) => voice && !isMarked(text.trim()));
+  return lines.map((line) => {
+    if (BLANK.test(line)) return [{ text: "\u00a0" }];
+    if (INSTRUCTION.test(line)) return [yellow(line)];
+    return voicesOf(line).flatMap(({ text, voice }) => {
+      const pieces = piecesOfText(text);
+      if (!voice) return pieces;
+      const second = voice !== first?.voice;
+      return [...pieces.map((piece) => (second ? { ...piece, yellow: true } : piece)), { text: voice, yellow: true }];
+    });
+  });
 }
 
 /**

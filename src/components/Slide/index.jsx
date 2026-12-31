@@ -3,8 +3,7 @@ import styled from "styled-components";
 import { piecesOf } from "../../services/slides";
 import Clip from "./Clip";
 
-const YELLOW = "#ffd352"; // the title and the instructions; what is sung is white
-const ANSWER = "#8fe3a1"; // what some sing over the others, in parentheses
+const YELLOW = "#ffd352"; // the title, the instructions and who answers; the rest is white
 const GRAY = "#a9b1bf";
 
 // Every measure is relative to the slide itself (cqw/cqh), so the projector and the small
@@ -51,12 +50,12 @@ const Text = styled.div`
   text-wrap: balance; /* a line that breaks never leaves one word alone */
   line-height: ${LINE_HEIGHT};
 
-  .instruction {
+  .yellow {
     color: ${YELLOW};
   }
 
-  .answer {
-    color: ${ANSWER};
+  .italic {
+    font-style: italic;
   }
 `;
 
@@ -189,10 +188,10 @@ export default function Slide({ slide, imageUrl = null, dim = 0, standby = false
       {lines.length > 0 && (
         <Text style={{ top: `${bar}%`, fontSize: fontSizeFor(lines, 100 - bar) }}>
           <div>
-            {lines.map((line, i) => (
+            {piecesOf(lines).map((pieces, i) => (
               <div key={i}>
-                {piecesOf(line).map(({ text, kind }, at) => (
-                  <span key={at} className={kind}>
+                {pieces.map(({ text, yellow, italic }, at) => (
+                  <span key={at} className={[yellow && "yellow", italic && "italic"].filter(Boolean).join(" ")}>
                     {text}
                   </span>
                 ))}
