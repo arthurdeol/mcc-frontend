@@ -1,5 +1,5 @@
 import Box from "@mui/material/Box";
-import { LuX } from "react-icons/lu";
+import { LuShare, LuX } from "react-icons/lu";
 import { FaWhatsapp } from "react-icons/fa";
 import Typography from "@mui/material/Typography";
 import Modal from "@mui/material/Modal";
@@ -10,6 +10,7 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import { LuCopy } from "react-icons/lu";
 import { LuCopyCheck } from "react-icons/lu";
+import { nativeApp } from "../../services/nativeApp";
 import {
   style,
   title,
@@ -22,7 +23,10 @@ import {
   ButtonsContainer,
 } from "./styles";
 
-/** Dialog to share a link: copy it, or send it by WhatsApp (whatsAppText, or only the link). */
+/**
+ * Dialog to share a link: copy it, or send it by WhatsApp (whatsAppText, or only the link). In the
+ * iPhone app, also by anything else the iPhone shares with.
+ */
 export default function ShareLinkModal({
   openModal,
   onCloseModal,
@@ -127,6 +131,16 @@ export default function ShareLinkModal({
                   size={25}
                 />
               </WhatsappButton>
+
+              {nativeApp() && (
+                <CopyButton
+                  role="button"
+                  aria-label="Share by another app"
+                  onClick={() => nativeApp().share({ text: whatsAppText })}
+                >
+                  <LuShare color={"var(--color-gray-2)"} size={23} />
+                </CopyButton>
+              )}
             </ButtonsContainer>
           </Box>
         </Modal>

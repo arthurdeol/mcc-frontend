@@ -1,0 +1,61 @@
+# Checks the iPhone app (iphone/) on a Mac: makes it, opens it in simulators and keeps pictures of
+# it. It does not publish anything: see iphone/README.md.
+name: iPhone app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/iphone-*']
+  pull_request:
+    paths: ['iphone/**', '.github/workflows/iphone.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Install
+        run: |
+          xcodebuild -version
+          npx --yes yarn@1.22.22 install --frozen-lockfile
+          npm ci --prefix iphone
+
+      - name: Put the site in the app
+        working-directory: iphone
+        run: npm run sync
+        env:
+          SELF_TEST: '1'
+
+      - name: Make the app
+        working-directory: iphone/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/app" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: .*App/|BUILD" || { tail -60 "$RUNNER_TEMP/build.log"; exit 1; }
+
+      - name: Open it in an iPhone and in an iPad
+        run: node iphone/scripts/simulator.js "$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/pictures"
+
+      - name: Keep what Capacitor wrote in the project
+        if: always()
+        run: git diff -- iphone > "$RUNNER_TEMP/pictures/project.diff" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-app
+          path: ${{ runner.temp }}/pictures

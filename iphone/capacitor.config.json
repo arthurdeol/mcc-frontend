@@ -1,0 +1,9 @@
+{
+  "appId": "com.mccsongbook.praises",
+  "appName": "MCC Praises",
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "ios": {
+    "contentInset": "always"
+  }
+}

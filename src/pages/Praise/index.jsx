@@ -10,6 +10,7 @@ import { LuListEnd } from "react-icons/lu";
 import { getSongFile, loadSong, saveSong } from "../../services/songCache";
 import { loadSongFromTexts } from "../../services/songTextsCache";
 import { isInstalledApp } from "../../services/installedApp";
+import { useKeepAwakeInApp } from "../../services/nativeApp";
 import ErrorDisplay from "../../components/ErrorDisplay";
 import SharePraiseButton from "../../components/SharePraiseButton";
 import { API_URL } from "../../config";
@@ -799,6 +800,7 @@ export default function Praise() {
     setTimeout(() => setIsNavigating(false), 500);
   }
 
+  useKeepAwakeInApp();
   const inApp = isInstalledApp(); // a browser already has the link in its address bar
   const canSplit =
     !displayFilesSVGFlag &&
