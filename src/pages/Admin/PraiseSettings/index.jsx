@@ -124,7 +124,9 @@ export default function PraiseSettings() {
   const [slidesContent, setSlidesContent] = useState(praiseData.slides || "");
   const [savedSlides, setSavedSlides] = useState(praiseData.slides || "");
   const [savedPictures, setSavedPictures] = useState([]); // special slides: addresses or Blobs
-  const [newPictures, setNewPictures] = useState(null); // see SpecialSlidesField
+  const [savedVideo, setSavedVideo] = useState(false); // they have animations
+  const [newSpecial, setNewSpecial] = useState(null); // see SpecialSlidesField
+  const [sending, setSending] = useState(""); // a video takes a while
   const [lyricsContent, setLyricsContent] = useState(
     praiseData.lyrics !== "null" && praiseData.lyrics ? praiseData.lyrics : ""
   );
@@ -162,6 +164,7 @@ export default function PraiseSettings() {
           (file) => `${API_URL}/SongBookMapFiles/${file.songBookMapFilesId}/Content`
         )
       );
+      setSavedVideo(Boolean(louvorData.slideVideo));
       setSlidesContent((now) => (now === (praiseData.slides || "") ? fresh : now));
     }
     fetchData();
@@ -338,11 +341,12 @@ export default function PraiseSettings() {
         await api.put(`/SongBookMap/${praiseId}/Slides`, { slides: slidesContent });
         setSavedSlides(slidesContent);
       }
-      const picturesChanged = newPictures !== null;
-      if (picturesChanged) {
-        await savePictures(newPictures);
-        setSavedPictures(newPictures);
-        setNewPictures(null);
+      const specialChanged = newSpecial !== null;
+      if (specialChanged) {
+        await saveSpecial(newSpecial);
+        setSavedPictures(newSpecial.pictures);
+        setSavedVideo(Boolean(newSpecial.video));
+        setNewSpecial(null);
       }
       handleClickSnackbar({});
       setSnackbarData({
@@ -350,7 +354,7 @@ export default function PraiseSettings() {
         message: "Settings applied with Success",
         time: 2000,
       });
-      sendHistory(formData, slidesChanged, picturesChanged);
+      sendHistory(formData, slidesChanged, specialChanged);
     } catch (error) {
       handleClickSnackbar({});
       setSnackbarData({
@@ -361,19 +365,28 @@ export default function PraiseSettings() {
     }
   }
 
-  function savePictures(pictures) {
+  async function saveSpecial({ pictures, video }) {
     const url = `/SongBookMap/${praiseId}/SlidePictures`;
     if (pictures.length === 0) return api.delete(url);
     const form = new FormData();
     pictures.forEach((picture, i) => form.append("pictures", picture, `slide-${i + 1}`));
-    return api.put(url, form);
+    if (!video) return api.put(url, form);
+    form.append("video", video, "slides.mp4");
+    const progress = ({ loaded, total }) =>
+      setSending(loaded < total ? `Sending the video: ${Math.round((100 * loaded) / total)}%` : "Saving the video...");
+    setSending("Sending the video...");
+    try {
+      return await api.put(url, form, { onUploadProgress: progress });
+    } finally {
+      setSending("");
+    }
   }
 
-  async function sendHistory(formData, slidesChanged, picturesChanged) {
+  async function sendHistory(formData, slidesChanged, specialChanged) {
     const user = JSON.parse(localStorage.getItem("user"));
     let changes = verifyChangings(formData);
     if (slidesChanged) changes.push("slides");
-    if (picturesChanged) changes.push("special slides");
+    if (specialChanged) changes.push("special slides");
 
     const log = JSON.stringify({
       title: louvor.englishTitle ? louvor.englishTitle : louvor.portugueseTitle,
@@ -754,10 +767,16 @@ export default function PraiseSettings() {
             onChange={setSlidesContent}
             lyrics={lyricsContent}
             heading={titleOf({ englishTitle, portugueseTitle }).title}
-            replaced={(newPictures || savedPictures).length > 0}
+            replaced={(newSpecial?.pictures || savedPictures).length > 0}
           />
           <br></br>
-          <SpecialSlidesField saved={savedPictures} changed={newPictures} onChange={setNewPictures} />
+          <SpecialSlidesField
+            saved={savedPictures}
+            savedVideo={savedVideo}
+            changed={newSpecial}
+            onChange={setNewSpecial}
+            sending={sending}
+          />
           <br></br>
 
           {/* --------------------- Already saved SVGs ----------------------------------- */}

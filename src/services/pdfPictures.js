@@ -6,6 +6,7 @@
 // see service-worker.js, which leaves it out of what every device keeps.
 
 import { pdfjs } from "react-pdf";
+import { pictureOfCanvas } from "./canvasPicture";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -15,9 +16,6 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 const WIDTH = 1920;
 const HEIGHT = 1080;
 
-const toBlob = (canvas, type) =>
-  new Promise((resolve) => canvas.toBlob(resolve, type, 0.9));
-
 async function pictureOf(page) {
   const { width, height } = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: Math.min(WIDTH / width, HEIGHT / height) });
@@ -25,9 +23,7 @@ async function pictureOf(page) {
   canvas.width = Math.round(viewport.width);
   canvas.height = Math.round(viewport.height);
   await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-  const picture = await toBlob(canvas, "image/webp");
-  // Safari cannot make WebP and answers with a PNG, several times larger.
-  return picture?.type === "image/webp" ? picture : toBlob(canvas, "image/jpeg");
+  return pictureOfCanvas(canvas);
 }
 
 /** The pages as pictures (Blob), in order. onProgress(done, total). Throws if it is not a PDF. */

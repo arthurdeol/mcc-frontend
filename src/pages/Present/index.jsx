@@ -5,6 +5,7 @@ import {
   NO_BACKGROUND,
   POSITION,
   actionOfKey,
+  hasVideo,
   isControlWindow,
   isFullScreen,
   loadBackground,
@@ -13,6 +14,7 @@ import {
   readImage,
   saveBackground,
   startSlides,
+  withClips,
 } from "../../services/presentation";
 import { slidesOfSong, titleOf } from "../../services/slides";
 import PictureButton from "./PictureButton";
@@ -47,7 +49,23 @@ export default function Present() {
 
   useEffect(() => {
     let left = false;
-    loadSongs(new URLSearchParams(source)).then((loaded) => !left && setSongs(loaded));
+    const change = (id, changed) =>
+      setSongs((now) => now.map((song) => (song.songBookMapId === id ? { ...song, ...changed } : song)));
+    async function load() {
+      const loaded = await loadSongs(new URLSearchParams(source));
+      if (left) return;
+      setSongs(loaded);
+      // The videos not on this computer yet, one at a time: the pictures are already there.
+      const missing = new Map(
+        loaded.filter((song) => hasVideo(song) && !song.clips).map((song) => [song.songBookMapId, song])
+      );
+      for (const [id, song] of missing) {
+        const clips = await withClips(song).then((ready) => ready.clips, () => null);
+        if (left) return;
+        change(id, clips ? { clips } : { clipsMissing: true });
+      }
+    }
+    load();
     loadBackground().then((saved) => !left && setBackground(saved));
     return () => {
       left = true;
@@ -61,6 +79,17 @@ export default function Present() {
   );
   const at = Math.min(position, Math.max(0, deck.length - 1));
   const current = deck[at];
+
+  // A video that arrives with its slide already on the projector goes on from how the slide ends,
+  // which is the picture that is there: it starts to move, but does not come in again.
+  const { current: shown } = useRef({});
+  const onScreen = projector || here;
+  if (shown.at !== at || !onScreen) Object.assign(shown, { at, late: false });
+  if (onScreen && current && !current.slide.clip) shown.late = true;
+  const slideNow = useMemo(() => {
+    const { slide = null } = current || {};
+    return slide?.clip && shown.late ? { ...slide, clip: { ...slide.clip, from: slide.clip.to } } : slide;
+  }, [current, shown]);
   const next = deck[at + 1];
 
   const act = useCallback(
@@ -80,7 +109,7 @@ export default function Present() {
   // What the projector must be showing, for when it opens or is reloaded.
   const latest = useRef({});
   latest.current = {
-    show: { type: "show", slide: current?.slide || null, standby },
+    show: { type: "show", slide: slideNow, standby },
     background: { type: "background", background },
     act,
   };
@@ -151,7 +180,7 @@ export default function Present() {
   if (here && (current || songs === null)) {
     return (
       <Full $hideCursor onClick={() => act("next")}>
-        <Slide slide={current?.slide || null} standby={standby} {...look} />
+        <Slide slide={slideNow} standby={standby} moving {...look} />
       </Full>
     );
   }
@@ -231,6 +260,11 @@ export default function Present() {
               >
                 {i + 1}. {[number, title].filter(Boolean).join(" - ")}
                 {song.picturesMissing && <small>Special slides not loaded: showing the text</small>}
+                {hasVideo(song) && !song.clips && (
+                  <small>
+                    {song.clipsMissing ? "Animations not loaded" : "Loading the animations"}: showing still slides
+                  </small>
+                )}
                 {!picture && lines.length === 0 && <small>No text: only the title shows</small>}
               </SongOption>
             </li>

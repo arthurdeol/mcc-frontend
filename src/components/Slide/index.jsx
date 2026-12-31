@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import styled from "styled-components";
 import { piecesOf } from "../../services/slides";
+import Clip from "./Clip";
 
 const YELLOW = "#ffd352"; // the title and the instructions; what is sung is white
 
@@ -129,16 +130,23 @@ function Picture({ picture }) {
  * One slide, filling the box it is in. slide: { picture } (see Picture) or { lines, heading }, where the heading (the song's
  * title) is only on the first slide of a song. imageUrl: a picture in place of the church's.
  * standby: the fixed picture instead of the slide, standbyUrl being one in place of the usual.
+ * moving: a slide with animations ({ clip }) plays; without it, its picture shows.
  */
-export default function Slide({ slide, imageUrl = null, dim = 0, standby = false, standbyUrl = null }) {
-  if (standby) {
-    // One that was chosen shows whole: it may have words up to its edges.
+export default function Slide({ slide, imageUrl = null, dim = 0, standby = false, standbyUrl = null, moving = false }) {
+  // One that was chosen shows whole: it may have words up to its edges.
+  const standbyPicture = standby && (
+    <img src={standbyUrl || STANDBY} alt="" style={{ objectFit: standbyUrl ? "contain" : "cover" }} />
+  );
+  if (moving && slide?.clip) {
+    // It goes on under the standby picture, so it does not come in again after it.
     return (
       <Frame>
-        <img src={standbyUrl || STANDBY} alt="" style={{ objectFit: standbyUrl ? "contain" : "cover" }} />
+        <Clip key={slide.clip.id} clip={slide.clip} fallback={<Picture picture={slide.picture} />} />
+        {standbyPicture}
       </Frame>
     );
   }
+  if (standby) return <Frame>{standbyPicture}</Frame>;
   if (slide?.picture) return <Frame><Picture picture={slide.picture} /></Frame>;
   const { heading = "", lines = [] } = slide || {};
   const bar = heading ? BAR : 0;

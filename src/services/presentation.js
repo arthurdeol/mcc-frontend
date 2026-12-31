@@ -1,7 +1,8 @@
 import api from "./api";
 import { loadSharedList, saveSharedList } from "./sharedListCache";
 import { loadSongFromTexts } from "./songTextsCache";
-import { getSongFile, loadSong as loadSavedSong, saveSong } from "./songCache";
+import { getSongFile, loadSong as loadSavedSong, loadSongFile, saveSong } from "./songCache";
+import { timesOf } from "./slideTimes";
 import { run, withTimeout } from "./deviceDb";
 
 // A bad connection must not hold the service: after this, what is on the device is used.
@@ -60,13 +61,33 @@ async function withPictures(song) {
   }
 }
 
+export const hasVideo = (song) => Boolean(song.slideVideo && song.pictures);
+
+/**
+ * The song with the video of its special slides ("clips"), when they have animations. It has tens
+ * of MB, so nobody waits for it: loadSongs only brings one that is already on this computer, and
+ * the pictures are projected until this comes. Throws when it does not.
+ */
+export async function withClips(song, getVideo = getSongFile) {
+  const { songBookMapFilesId: id } = song.slideVideo;
+  const file = await getVideo(song.songBookMapId, song.slideVideo);
+  const times = await timesOf(file);
+  if (times.length !== song.pictures.length) throw new Error("not the video of these slides");
+  return { ...song, clips: { id, file, times } };
+}
+
+const withSavedClips = (song) =>
+  hasVideo(song)
+    ? withClips(song, (songId, file) => loadSongFile(songId, file.songBookMapFilesId)).catch(() => song)
+    : song;
+
 /** The songs to project, in order: ?song=<id>, ?list=<shared list id> or ?mine=1. */
 export async function loadSongs(params) {
   let songs = [];
   if (params.get("song")) songs = [await loadSong(params.get("song"))];
   else if (params.get("list")) songs = await songsOfList(params.get("list"));
   else if (params.get("mine")) songs = await songsOfMyList();
-  return Promise.all(songs.filter(Boolean).map(withPictures));
+  return Promise.all(songs.filter(Boolean).map((song) => withPictures(song).then(withSavedClips)));
 }
 
 // ---------------------------------------------------------------- the two windows

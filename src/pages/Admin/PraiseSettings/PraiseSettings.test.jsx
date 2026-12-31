@@ -12,6 +12,11 @@ jest.mock("../../../services/pdfPictures", () => ({
   },
 }));
 
+jest.mock("../../../services/videoSlides", () => ({
+  slidesOfVideo: async () => ({ pictures: [new Blob(["1"]), new Blob(["2"]), new Blob(["3"])], video: new Blob(["times 3"]) }),
+  joinSlide: (made, i) => ({ pictures: made.pictures.filter((_, k) => k !== i - 1), video: new Blob(["times"]) }),
+}));
+
 const song = {
   songBookMapId: "s1", active: true, theme: "Worship", englishTitle: "Grace", englishSongBookNumber: "1",
   portugueseTitle: "", portugueseSongBookNumber: "", lyrics: "From the lyrics", chords: "", chordsKey: "C",
@@ -127,10 +132,30 @@ describe("special slides", () => {
     expect(pictureCalls()).toEqual([["DELETE", "/SongBookMap/s1/SlidePictures"]]);
   });
 
+  test("a video is saved with a picture of each slide; one that was not a slide can be joined", async () => {
+    await openPage({}, {});
+    await choose("song.mp4");
+    expect(screen.getByText(/3 new slides, with animations.*Apply Settings/)).toBeInTheDocument();
+    await press("Join slide 3 to the one before");
+    expect(shown()).toBe(2);
+    await save();
+    const [, , form] = pictureCalls()[0];
+    expect(form.getAll("pictures")).toHaveLength(2);
+    expect(form.get("video").name).toBe("slides.mp4");
+    expect(form.get("video").size).toBe("times".length);
+    expect(screen.getByText("With animations.")).toBeInTheDocument();
+
+    // A PDF in its place takes the video out: only the pictures go.
+    await choose("song.pdf");
+    expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
+    await save();
+    expect(pictureCalls()[1][2].get("video")).toBeNull();
+  });
+
   test("a PowerPoint, or a PDF that cannot be read, says what to do", async () => {
     await openPage({}, saved);
     await choose("song.pptx");
-    expect(screen.getByText(/not a PDF.*Save as > PDF/)).toBeInTheDocument();
+    expect(screen.getByText(/not a PDF.*Save as > PDF.*Create a Video/)).toBeInTheDocument();
     console.error = () => {};
     await choose("broken.pdf");
     expect(screen.getByText(/Could not read this PDF/)).toBeInTheDocument();

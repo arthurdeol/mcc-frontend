@@ -94,7 +94,7 @@ export default function Screen() {
       $hideCursor={fullScreen}
       onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
     >
-      <Slide {...shown} imageUrl={imageUrl} dim={background.dim} standbyUrl={standbyUrl} />
+      <Slide {...shown} moving imageUrl={imageUrl} dim={background.dim} standbyUrl={standbyUrl} />
       {!fullScreen && <Hint>Move this window to the projector, then click it for full screen.</Hint>}
     </Full>
   );

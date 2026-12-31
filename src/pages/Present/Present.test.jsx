@@ -178,6 +178,70 @@ describe("special slides", () => {
   });
 });
 
+describe("special slides with animations", () => {
+  const real = { fetch: global.fetch, create: URL.createObjectURL, revoke: URL.revokeObjectURL, play: HTMLMediaElement.prototype.play };
+  let sendVideo; // the video takes longer than the pictures
+  beforeEach(() => {
+    URL.createObjectURL = (blob) => `blob:${blob.name}`;
+    URL.revokeObjectURL = () => {};
+    HTMLMediaElement.prototype.play = async () => {};
+    const times = JSON.stringify([{ from: 0, to: 5, loop: 2 }, { from: 5.4, to: 11, loop: null }]);
+    const size = String.fromCharCode(0, 0, 0, times.length);
+    const bytes = Uint8Array.from(`video${times}${size}mcc-slides-1`, (letter) => letter.charCodeAt(0));
+    const part = (from, to) => ({ arrayBuffer: async () => bytes.slice(from, to).buffer });
+    const video = { name: "video", size: bytes.length, slice: part };
+    global.fetch = (url) =>
+      url.endsWith("/SlideVideos/v1")
+        ? new Promise((resolve) => { sendVideo = (ok) => act(async () => resolve({ ok, blob: async () => video })); })
+        : Promise.resolve({ ok: true, blob: async () => ({ name: url.match(/Files\/(\w+)/)[1] }) });
+    api.get = async () => ({
+      data: {
+        ...SONGS[1],
+        slidePictures: ["p1", "p2"].map((id) => ({ songBookMapFilesId: id, fileType: "SlidePicture" })),
+        slideVideo: { songBookMapFilesId: "v1", fileType: "SlideVideo" },
+      },
+    });
+  });
+  afterAll(() => {
+    global.fetch = real.fetch;
+    URL.createObjectURL = real.create;
+    URL.revokeObjectURL = real.revoke;
+    HTMLMediaElement.prototype.play = real.play;
+  });
+  const videos = () => [...document.querySelectorAll("video")];
+  const start = async () => {
+    await act(async () => { videos().forEach((video) => video.dispatchEvent(new Event("loadedmetadata"))); });
+    return videos().map((video) => video.currentTime);
+  };
+
+  test("are still until the video comes, and then move on the projector only", async () => {
+    const control = await page("/present?song=s2");
+    await page("/present/screen");
+    expect(control.getByText(/Loading the animations: showing still slides/)).toBeInTheDocument();
+    expect(videos()).toEqual([]);
+    await sendVideo(true);
+    expect(control.queryByText(/still slides/)).toBeNull();
+    // It was already there, as it ends: it goes on from there instead of coming in again.
+    expect(await start()).toEqual([2]);
+    await act(async () => { fireEvent.click(control.getByRole("button", { name: "Next" })); });
+    expect(await start()).toEqual([5.4]);
+  });
+
+  test("come in from the beginning when the slides open after the video came", async () => {
+    await page("/present?song=s2");
+    await sendVideo(true);
+    await page("/present/screen");
+    expect(await start()).toEqual([0]);
+  });
+
+  test("stay still when the video cannot be downloaded, and the operator is told", async () => {
+    const control = await page("/present?song=s2");
+    await sendVideo(false);
+    expect(control.getByRole("button", { name: /Second.*Animations not loaded: showing still slides/ })).toBeInTheDocument();
+    expect(videos()).toEqual([]);
+  });
+});
+
 test("nothing to show: says so instead of a blank page", async () => {
   answer = () => Promise.reject(new Error("offline"));
   const control = await page("/present?list=L1");

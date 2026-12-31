@@ -35,7 +35,19 @@ export const Previews = styled.ol`
   list-style: none;
 
   li > div {
+    height: auto;
     aspect-ratio: 16 / 9;
     border-radius: 6px;
+  }
+
+  button {
+    width: 100%;
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px solid var(--color-gray);
+    border-radius: 6px;
+    background: var(--color-background-white);
+    font-size: 0.8rem;
+    cursor: pointer;
   }
 `;

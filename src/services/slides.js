@@ -168,10 +168,18 @@ export function titleOf(song) {
 /**
  * The slides of a song: { lines }, from its own slides text or, without one, the lyrics. The
  * first one also has the title ({ heading, lines }); it is alone when the song has no text.
- * A song with special slides ("pictures", see presentation.js) has only them: { picture }.
+ * A song with special slides ("pictures", see presentation.js) has only them: { picture }, and also
+ * { clip } when they move, which is where the slide is in the video of the song (see Clip).
  */
 export function slidesOfSong(song) {
-  if (song.pictures?.length > 0) return song.pictures.map((picture) => ({ picture, lines: [] }));
+  if (song.pictures?.length > 0) {
+    const { id, file, times } = song.clips || {};
+    return song.pictures.map((picture, i) => ({
+      picture,
+      lines: [],
+      ...(times && { clip: { id, file, ...times[i] } }),
+    }));
+  }
   const text = song.slides?.trim() ? song.slides : draftFromLyrics(song.lyrics);
   const [first = [], ...others] = slidesFromText(text);
   return [{ heading: titleOf(song).title, lines: first }, ...others.map((lines) => ({ lines }))];
