@@ -31,12 +31,17 @@ self.skipWaiting();
 clientsClaim();
 
 // The site's own files (index.html, main.js, main.css...), listed at build time, plus
-// the images from public/ that must show offline from the first visit (logo, error image).
+// the images from public/ that must show offline from the first visit (logo, error image, slides background).
 // If one of these images changes, bump its revision.
+// Not what is loaded apart, with import(): today, only the PDF library of the admin
+// (src/services/pdfPictures.js), larger than the whole site.
 precacheAndRoute([
-  ...self.__WB_MANIFEST,
+  ...self.__WB_MANIFEST.filter(({ url }) => !/\.chunk\.js$|\/pdf\./.test(url)),
   { url: "/images/logomcc.jpeg", revision: "1" },
   { url: "/images/music-not-found.png", revision: "1" },
+  { url: "/images/slides-background.webp", revision: "1" },
+  { url: "/images/slides-background-plain.webp", revision: "1" },
+  { url: "/images/slides-standby.webp", revision: "1" },
 ]);
 // Removes the files of older versions.
 cleanupOutdatedCaches();

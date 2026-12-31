@@ -10,6 +10,9 @@ import Box from "@mui/material/Box";
 import Modal from "@mui/material/Modal";
 import DeleteModal from "../../../components/DeleteModal";
 import LyricsField from "../../../components/LyricsField";
+import SlidesField from "../../../components/SlidesField";
+import SpecialSlidesField from "../../../components/SpecialSlidesField";
+import SavingScreen from "../../../components/SavingScreen";
 import ChordsField from "../../../components/ChordsField";
 import Typography from "@mui/material/Typography";
 import FormControl from "@mui/material/FormControl";
@@ -43,6 +46,9 @@ import {
   confirmModalStyle,
 } from "./styles";
 import { API_URL } from "../../../config";
+import { titleOf } from "../../../services/slides";
+
+const SAVING = { message: "Saving..." };
 
 export default function PraiseSettings() {
   const navigate = useNavigate();
@@ -118,6 +124,12 @@ export default function PraiseSettings() {
     praiseData.chordsKey !== null ? praiseData.chordsKey : ""
   );
 
+  const [slidesContent, setSlidesContent] = useState(praiseData.slides || "");
+  const [savedSlides, setSavedSlides] = useState(praiseData.slides || "");
+  const [savedPictures, setSavedPictures] = useState([]); // special slides: addresses or Blobs
+  const [savedVideo, setSavedVideo] = useState(false); // they have animations
+  const [newSpecial, setNewSpecial] = useState(null); // see SpecialSlidesField
+  const [saving, setSaving] = useState(null); // see SavingScreen
   const [lyricsContent, setLyricsContent] = useState(
     praiseData.lyrics !== "null" && praiseData.lyrics ? praiseData.lyrics : ""
   );
@@ -146,6 +158,17 @@ export default function PraiseSettings() {
       const response = await fetch(url);
       const louvorData = await response.json();
       setLouvor(louvorData);
+      // After a reload praiseData is what it was when the list opened: use the saved slides,
+      // unless they are already being changed here.
+      const fresh = louvorData.slides || "";
+      setSavedSlides(fresh);
+      setSavedPictures(
+        (louvorData.slidePictures || []).map(
+          (file) => `${API_URL}/SongBookMapFiles/${file.songBookMapFilesId}/Content`
+        )
+      );
+      setSavedVideo(Boolean(louvorData.slideVideo));
+      setSlidesContent((now) => (now === (praiseData.slides || "") ? fresh : now));
     }
     fetchData();
     // eslint-disable-next-line
@@ -274,6 +297,7 @@ export default function PraiseSettings() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (saving) return;
 
     const formData = new FormData();
     formData.append("songBookMapId", praiseId);
@@ -314,15 +338,28 @@ export default function PraiseSettings() {
       formData.append("files", null);
     }
 
+    setSaving(SAVING);
     try {
       await api.put("/SongBookMap", formData);
+      const slidesChanged = slidesContent !== savedSlides;
+      if (slidesChanged) {
+        await api.put(`/SongBookMap/${praiseId}/Slides`, { slides: slidesContent });
+        setSavedSlides(slidesContent);
+      }
+      const specialChanged = newSpecial !== null;
+      if (specialChanged) {
+        await saveSpecial(newSpecial);
+        setSavedPictures(newSpecial.pictures);
+        setSavedVideo(Boolean(newSpecial.video));
+        setNewSpecial(null);
+      }
       handleClickSnackbar({});
       setSnackbarData({
         status: "success",
         message: "Settings applied with Success",
         time: 2000,
       });
-      sendHistory(formData);
+      sendHistory(formData, slidesChanged, specialChanged);
     } catch (error) {
       handleClickSnackbar({});
       setSnackbarData({
@@ -331,11 +368,30 @@ export default function PraiseSettings() {
         time: 3000,
       });
     }
+    setSaving(null);
   }
 
-  async function sendHistory(formData) {
+  function saveSpecial({ pictures, video }) {
+    const url = `/SongBookMap/${praiseId}/SlidePictures`;
+    if (pictures.length === 0) return api.delete(url);
+    const form = new FormData();
+    pictures.forEach((picture, i) => form.append("pictures", picture, `slide-${i + 1}`));
+    if (!video) return api.put(url, form);
+    form.append("video", video, "slides.mp4");
+    // A video takes a while: how much of it has gone.
+    const onUploadProgress = ({ loaded, total }) => {
+      const percent = Math.round((100 * loaded) / total);
+      setSaving({ message: loaded < total ? `Sending the video: ${percent}%` : "Almost done: saving the video...", percent });
+    };
+    setSaving({ message: "Sending the video...", percent: 0 });
+    return api.put(url, form, { onUploadProgress });
+  }
+
+  async function sendHistory(formData, slidesChanged, specialChanged) {
     const user = JSON.parse(localStorage.getItem("user"));
     let changes = verifyChangings(formData);
+    if (slidesChanged) changes.push("slides");
+    if (specialChanged) changes.push("special slides");
 
     const log = JSON.stringify({
       title: louvor.englishTitle ? louvor.englishTitle : louvor.portugueseTitle,
@@ -710,6 +766,23 @@ export default function PraiseSettings() {
           />
           <br></br>
 
+          {/* --------------------- SLIDES ----------------------------------- */}
+          <SlidesField
+            value={slidesContent}
+            onChange={setSlidesContent}
+            lyrics={lyricsContent}
+            heading={titleOf({ englishTitle, portugueseTitle }).title}
+            replaced={(newSpecial?.pictures || savedPictures).length > 0}
+          />
+          <br></br>
+          <SpecialSlidesField
+            saved={savedPictures}
+            savedVideo={savedVideo}
+            changed={newSpecial}
+            onChange={setNewSpecial}
+          />
+          <br></br>
+
           {/* --------------------- Already saved SVGs ----------------------------------- */}
           <div className="data-container">
             <Typography sx={title} id="modal-modal-title" component="h2">
@@ -882,6 +955,7 @@ export default function PraiseSettings() {
             </ButtonStyledRed>
           </FooterFilter>
         </Box>
+        <SavingScreen saving={saving} />
         <DeleteModal
           openModal={openDeleteModal}
           onCloseModal={handleClose}

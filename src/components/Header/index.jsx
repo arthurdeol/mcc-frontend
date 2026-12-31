@@ -9,6 +9,7 @@ import { TbClockEdit } from "react-icons/tb";
 import { Container } from "./styles";
 import OpenYoutubeModal from "../OpenYoutubeModal";
 import { OpenListButton } from "../SharedListInApp";
+import PresentButton from "../PresentButton";
 
 const Header = ({
   louvor = {},
@@ -38,6 +39,13 @@ const Header = ({
         }
       />
       {navPath === "/" && <OpenListButton />}
+      {navPath.startsWith("/shared-praises-list/") && (
+        <PresentButton source={`list=${navPath.split("/")[2]}`} />
+      )}
+      {navPath === "/my-praises-list" && servicePraises.length > 0 && !showShareList && (
+        <PresentButton source="mine=1" />
+      )}
+      {isPathPraise && <PresentButton source={`song=${navPath.split("/")[2]}`} />}
       {navPath === "/" && (
         <div
           className="list-button"

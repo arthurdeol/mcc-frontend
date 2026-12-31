@@ -10,6 +10,7 @@ const setNavigator = (key, value) =>
   Object.defineProperty(window.navigator, key, { value, configurable: true });
 
 const openedFromIcon = () => setNavigator("standalone", true);
+const PHONE = "Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/140.0.0.0 Mobile Safari/537.36";
 
 const RECENT = [
   { songBookMapListId: "aaa-1", listDate: "2026-12-27T15:00:00", church: "", userName: "Ana", songCount: 4, firstSongs: ["One", "Two", "Three"] },
@@ -22,6 +23,7 @@ const answerWith = (answer) => { api.get = (url) => { requests.push(url); return
 
 beforeEach(() => {
   requests = [];
+  setNavigator("userAgent", PHONE);
   answerWith(() => Promise.resolve({ data: RECENT }));
 });
 
@@ -29,6 +31,7 @@ afterEach(() => {
   api.get = realGet;
   delete window.matchMedia;
   setNavigator("standalone", undefined);
+  delete window.navigator.userAgent;
 });
 
 const ListPage = () => <p>list {useParams().id}</p>;
@@ -93,11 +96,19 @@ test("a link pasted in the box opens its list", async () => {
   expect(screen.getByText(`list ${ID}`)).toBeInTheDocument();
 });
 
-test("shows in the installed app on Android too, but not in a browser tab", () => {
+test("shows in the installed app on Android too, but not in the browser of a phone", () => {
   const tab = renderApp();
   expect(screen.queryByRole("button")).toBeNull();
   tab.unmount();
   window.matchMedia = (query) => ({ matches: query === "(display-mode: standalone)" });
   renderApp();
   expect(screen.getByRole("button", { name: "Open list" })).toBeInTheDocument();
+});
+
+test("on a computer it shows in the browser too, and opens a list", async () => {
+  delete window.navigator.userAgent; // jsdom's own: not a phone
+  renderApp();
+  await click("Open list");
+  await click(/2026\/12\/27 - Ana/);
+  expect(screen.getByText("list aaa-1")).toBeInTheDocument();
 });

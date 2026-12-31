@@ -20,6 +20,7 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import LyricsField from "../../../components/LyricsField";
 import ChordsField from "../../../components/ChordsField";
+import SavingScreen from "../../../components/SavingScreen";
 import {
   Container,
   themeStyled,
@@ -43,6 +44,8 @@ export default function AddPraise() {
     message: "...",
     time: 1000,
   });
+
+  const [saving, setSaving] = useState(null); // see SavingScreen
 
   const handleClick = () => {
     setOpen(true);
@@ -174,6 +177,8 @@ export default function AddPraise() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    // Being added, or just added (this page is about to close): once more would add another one.
+    if (saving || (open && snackbarData.status === "success")) return;
 
     if ((praiseTheme && portugueseTitle) || (praiseTheme && englishTitle)) {
       setDisplayFormError(false);
@@ -217,6 +222,7 @@ export default function AddPraise() {
         formData.append("files", null);
       }
 
+      setSaving({ message: "Saving..." });
       try {
         await api.post("/SongBookMap", formData);
         handleClick();
@@ -234,6 +240,7 @@ export default function AddPraise() {
           time: 3000,
         });
       }
+      setSaving(null);
     } else {
       setDisplayFormError(true);
     }
@@ -637,6 +644,7 @@ export default function AddPraise() {
         </Box>
       </ThemeProvider>
 
+      <SavingScreen saving={saving} />
       <Snackbar
         open={open}
         autoHideDuration={snackbarData.time}

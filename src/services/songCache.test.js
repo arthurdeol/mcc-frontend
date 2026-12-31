@@ -94,6 +94,14 @@ describe("filesShown (files worth downloading)", () => {
     expect(ids(song({ flagLyrics: false, flagChords: false }))).toEqual(["l1", "c1", "s1", "g1"]);
   });
 
+  test("the special slides and their video, only on a computer", () => {
+    const special = { slidePictures: [f("p1", "SlidePicture")], slideVideo: f("v1", "SlideVideo") };
+    expect(ids(special)).toEqual(["p1", "v1"]);
+    const agent = jest.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    expect(ids(special)).toEqual([]);
+    agent.mockRestore();
+  });
+
   test("lyrics and chords set to text: their files are skipped", () => {
     expect(ids(song({ flagLyrics: true, flagChords: false }))).toEqual(["c1", "s1", "g1"]);
     expect(ids(song({ flagLyrics: false, flagChords: true }))).toEqual(["l1", "s1", "g1"]);

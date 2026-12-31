@@ -28,14 +28,14 @@ async function loadRaw() {
   }
 }
 
-/** The saved texts by song id ({ [id]: { lyrics, chords } }), or null. */
+/** The saved texts by song id ({ [id]: { lyrics, chords, slides } }), or null. */
 export async function loadSongTexts() {
   const text = await loadRaw();
   if (!text) return null;
   try {
     const byId = {};
     for (const t of JSON.parse(text)) {
-      byId[t.songBookMapId] = { lyrics: t.lyrics, chords: t.chords };
+      byId[t.songBookMapId] = { lyrics: t.lyrics, chords: t.chords, slides: t.slides };
     }
     return byId;
   } catch {
@@ -79,6 +79,7 @@ export function songFromTexts(entry, texts) {
     ...entry,
     lyrics: texts.lyrics || null,
     chords: texts.chords || null,
+    slides: texts.slides || null,
     flagLyrics: Boolean(texts.lyrics) || Boolean(entry.flagLyrics),
     flagChords: Boolean(texts.chords) || Boolean(entry.flagChords),
     lyricsPdf: [],

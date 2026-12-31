@@ -17,6 +17,7 @@ const Badge = styled.div`
 
 /** Only on the test site: which site this is, and that what is saved here is real. */
 export default function DevSiteBadge() {
-  if (!isDevSite()) return null;
+  // Not on the projector: it would cover the slide.
+  if (!isDevSite() || window.location.pathname === "/present/screen") return null;
   return <Badge>DEV - real data</Badge>;
 }

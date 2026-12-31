@@ -17,12 +17,15 @@
 
 import { run, withTimeout } from "./deviceDb";
 import { API_URL } from "../config";
+import { isComputer } from "./computer";
 
 const API = API_URL;
 
 // Bump when the shape of a saved song changes; songs saved with another number are ignored.
 export const FORMAT_VERSION = 1;
-export const MAX_BYTES = 100 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** A computer also keeps the special slides, and their videos have tens of MB each. */
+const maxBytesHere = () => (isComputer() ? 600 : 100) * MB;
 
 /** The saved song, or null. */
 export async function loadSong(id) {
@@ -43,6 +46,8 @@ const FILE_LISTS = [
   "sheetMusicPdf",
   "gesturesFile",
   "audioFile",
+  "slidePictures",
+  "slideVideo", // one file, not a list
 ];
 
 /** The files of a song that are downloaded on their own (no content inside the song). */
@@ -55,11 +60,12 @@ export function filesOf(song) {
 /**
  * The files of a song the site shows, so the ones worth downloading and keeping: not
  * the lyrics/chords files when the song is set to show text (flagLyrics/flagChords),
- * and not audio (never shown as a file).
+ * not audio (never shown as a file), and the special slides only where there is projection.
  */
 export function filesShown(song) {
   return filesOf(song).filter((file) => {
     if (file.fileType === "Audio") return false;
+    if (["SlidePicture", "SlideVideo"].includes(file.fileType)) return isComputer();
     if (file.fileType === "Lyrics" && song.flagLyrics) return false;
     if (file.fileType === "Chords" && song.flagChords) return false;
     return true;
@@ -161,12 +167,17 @@ export async function getSongFile(songId, file) {
   const fileId = file.songBookMapFilesId;
   const saved = await loadSongFile(songId, fileId);
   if (saved) return saved;
-  const res = await fetch(`${API}/SongBookMapFiles/${fileId}/Content`);
+  const res = await fetch(addressOf(file));
   if (!res.ok) throw new Error(`File download failed: ${res.status}`);
   const blob = await res.blob();
   saveSongFile(songId, fileId, blob);
   return blob;
 }
+
+const addressOf = ({ fileType, songBookMapFilesId }) =>
+  fileType === "SlideVideo"
+    ? `${API}/SlideVideos/${songBookMapFilesId}`
+    : `${API}/SongBookMapFiles/${songBookMapFilesId}/Content`;
 
 async function hasSongFile(songId, fileId) {
   try {
@@ -209,8 +220,8 @@ export function songsToRemove(saved, keep, maxBytes) {
   return toRemove;
 }
 
-/** Removes the songs used longest ago until the cache fits MAX_BYTES (service list stays). */
-export async function pruneSongs(maxBytes = MAX_BYTES) {
+/** Removes the songs used longest ago until the cache fits maxBytes (service list stays). */
+export async function pruneSongs(maxBytes = maxBytesHere()) {
   try {
     const all = await withTimeout(
       run(["songMeta"], "readonly", ({ songMeta }) => {
@@ -272,10 +283,10 @@ export async function prefetchSongs(ids) {
         await saveSong(id, song);
       }
       for (const file of filesShown(song)) {
+        // Too large to download for who only opens a list: it comes when the song is presented.
+        if (file.fileType === "SlideVideo") continue;
         if (await hasSongFile(id, file.songBookMapFilesId)) continue;
-        const res = await fetch(
-          `${API}/SongBookMapFiles/${file.songBookMapFilesId}/Content`
-        );
+        const res = await fetch(addressOf(file));
         if (!res.ok) continue;
         await saveSongFile(id, file.songBookMapFilesId, await res.blob());
       }
