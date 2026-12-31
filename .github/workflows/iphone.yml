@@ -20,6 +20,10 @@ jobs:
   simulator:
     runs-on: macos-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
     steps:
       - uses: actions/checkout@v4
 
@@ -47,8 +51,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/app" \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: .*App/|BUILD" || { tail -60 "$RUNNER_TEMP/build.log"; exit 1; }
 
-      - name: Open it in an iPhone and in an iPad
-        run: node iphone/scripts/simulator.js "$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/pictures"
+      - name: Open it in a simulator
+        run: node iphone/scripts/simulator.js "$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/pictures" ${{ matrix.device }}
 
       - name: Keep what Capacitor wrote in the project
         if: always()
@@ -57,5 +61,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-app
+          name: app-${{ matrix.device }}
           path: ${{ runner.temp }}/pictures

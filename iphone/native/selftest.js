@@ -1,5 +1,7 @@
 // Only in the build that .github/workflows/iphone.yml makes: writes what works inside the app,
 // to be read in its log. It never goes in the app that is published.
+const start = performance.now();
+const seconds = () => Math.round((performance.now() - start) / 100) / 10;
 async function check() {
   const attempt = async (what) => {
     try {
@@ -9,7 +11,11 @@ async function check() {
     }
   };
   const header = document.querySelector("img.logo")?.parentElement;
+  const asked = seconds();
+  const api = await attempt(async () => (await fetch("https://mccapi.up.railway.app/SongBookMapList/Recent")).status);
   return {
+    api: `${api} asked at ${asked} s, answered at ${seconds()} s`,
+    songs: /\d+ - /.test(document.body.innerText),
     path: window.location.href,
     secure: window.isSecureContext,
     bridge: Object.keys(window.mccApp || {}),
@@ -23,6 +29,6 @@ async function check() {
     databases: await attempt(async () => (await indexedDB.databases()).map(({ name }) => name)),
   };
 }
-for (const seconds of [12, 25]) {
-  setTimeout(async () => console.log(`SELFTEST ${JSON.stringify(await check())}`), seconds * 1000);
+for (const time of [3, 12, 25]) {
+  setTimeout(async () => console.log(`SELFTEST ${JSON.stringify(await check())}`), time * 1000);
 }
