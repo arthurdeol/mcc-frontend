@@ -105,20 +105,33 @@ test("a picture chosen for the standby screen shows whole, also on the projector
   HTMLCanvasElement.prototype.toBlob = (done) => done(new Blob(["x"]));
 
   const control = await page("/present?list=L1");
-  const projector = await page("/present/screen");
+  const button = (name) => control.queryByRole("button", { name });
   const shown = () => [...document.querySelectorAll("img")].filter((img) => img.src === "blob:standby").length;
   // Not the key: jsdom has one window, and both pages would hear it.
   const toggle = () => act(async () => { fireEvent.click(control.getByRole("button", { name: /Standby screen/ })); });
   const file = new File(["x"], "fixed.png", { type: "image/png" });
-  await act(async () => { fireEvent.change(control.getByLabelText("Standby image file"), { target: { files: [file] } }); });
+  await act(async () => { fireEvent.change(control.getByLabelText("File of the standby image"), { target: { files: [file] } }); });
   expect(shown()).toBe(0); // chosen, but the slide is still there
+  expect(button("Change slide background")).toBeEnabled();
+
+  // With the slides on the projector, no picture changes by a wrong click.
+  const projector = await page("/present/screen");
+  for (const name of ["Change slide background", "Change standby image", "Reset standby image"]) {
+    expect(button(name)).toBeDisabled();
+  }
   await toggle();
   expect(shown()).toBe(2); // the control's preview and the projector
   expect(projector.queryByText("Lyrics one")).toBeNull();
-  await act(async () => { fireEvent.click(control.getByRole("button", { name: "Reset standby image" })); });
-  expect(shown()).toBe(0);
   await toggle();
   expect(projector.getByText("Lyrics one")).toBeInTheDocument();
+
+  // Closed: they work again.
+  await act(async () => { fireEvent(window, new Event("pagehide")); });
+  expect(button("Change standby image")).toBeEnabled();
+  await act(async () => { fireEvent.click(button("Reset standby image")); });
+  expect(button("Reset standby image")).toBeNull();
+  await toggle();
+  expect([...document.querySelectorAll("img")].filter((img) => img.src === "blob:standby")).toHaveLength(0);
 
   URL.createObjectURL = real.url;
   URL.revokeObjectURL = real.revoke;
