@@ -67,6 +67,27 @@ test("Save also saves the slides, once, and the history says so", async () => {
   expect(slidesCalls()).toHaveLength(1);
 });
 
+describe("while it saves", () => {
+  const click = () => act(async () => { fireEvent.click(document.querySelector("button[type=submit]")); });
+  const leave = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+  test("the page says so, saves only once, and asks before it is closed", async () => {
+    await openPage({}, {});
+    let finish;
+    api.put = (url) => { calls.push(["PUT", url]); return new Promise((resolve) => { finish = resolve; }); };
+    expect(leave()).toBe(true); // nothing in the way
+    await click();
+    expect(screen.getByText("Saving...")).toBeInTheDocument();
+    expect(leave()).toBe(false);
+    await click();
+    expect(calls).toHaveLength(1);
+    await act(async () => finish());
+    expect(screen.queryByText("Saving...")).toBeNull();
+    expect(screen.getByText("Settings applied with Success")).toBeInTheDocument();
+    expect(leave()).toBe(true);
+  });
+});
+
 test("slides that were not changed are not sent", async () => {
   await openPage({ slides: "Old" }, { slides: "Old" });
   await save();
@@ -160,5 +181,27 @@ describe("special slides", () => {
     await choose("broken.pdf");
     expect(screen.getByText(/Could not read this PDF/)).toBeInTheDocument();
     expect(shown()).toBe(1);
+  });
+
+  test("a video shows how much of it was sent; an error gives the page back", async () => {
+    await openPage({}, {});
+    await choose("song.mp4");
+    let sent;
+    let fail;
+    api.put = async (url, body, options) => {
+      if (!url.endsWith("/SlidePictures")) return undefined;
+      sent = (loaded) => act(async () => options.onUploadProgress({ loaded, total: 200 }));
+      return new Promise((_, reject) => { fail = reject; });
+    };
+    await act(async () => { fireEvent.click(document.querySelector("button[type=submit]")); });
+    await sent(50);
+    expect(screen.getByText("Sending the video: 25%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Sent" })).toHaveAttribute("aria-valuenow", "25");
+    await sent(200);
+    expect(screen.getByText(/Almost done/)).toBeInTheDocument();
+    await act(async () => fail(new Error("offline")));
+    expect(screen.queryByText(/Almost done/)).toBeNull();
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument();
+    expect(screen.getByText(/3 new slides, with animations.*Apply Settings/)).toBeInTheDocument(); // to try again
   });
 });

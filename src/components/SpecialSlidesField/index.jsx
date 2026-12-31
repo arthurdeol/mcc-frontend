@@ -28,15 +28,14 @@ async function readVideo(file, setMessage) {
  * as pictures or, when they have animations, as a video, kept with a picture of each slide.
  * saved: the pictures the song has, and savedVideo, whether they move. changed: null (nothing to
  * save), the new { pictures, video }, or no pictures to take them out; only saved with the rest of
- * the page. sending: how the saving goes.
+ * the page.
  */
-export default function SpecialSlidesField({ saved, savedVideo, changed, onChange, sending }) {
+export default function SpecialSlidesField({ saved, savedVideo, changed, onChange }) {
   const input = useRef(null);
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
   const pictures = changed?.pictures || saved;
   const isVideo = changed ? Boolean(changed.video) : savedVideo;
-  const busy = working || Boolean(sending);
 
   async function handleFile(file) {
     const kind = file.name.match(/\.(pdf|mp4)$/i)?.[1].toLowerCase();
@@ -92,7 +91,7 @@ export default function SpecialSlidesField({ saved, savedVideo, changed, onChang
         keeps moving until you go to the next one. The sound is not played.
       </Help>
       <Drafts>
-        <button type="button" disabled={busy} onClick={() => input.current.click()}>
+        <button type="button" disabled={working} onClick={() => input.current.click()}>
           {pictures.length > 0 ? "Choose another file" : "Choose the PDF or video"}
         </button>
         <input
@@ -108,13 +107,13 @@ export default function SpecialSlidesField({ saved, savedVideo, changed, onChang
           }}
         />
         {pictures.length > 0 && (
-          <button type="button" disabled={busy} onClick={handleRemove}>Remove special slides</button>
+          <button type="button" disabled={working} onClick={handleRemove}>Remove special slides</button>
         )}
         {changed && (
-          <button type="button" disabled={busy} onClick={() => onChange(null)}>Undo</button>
+          <button type="button" disabled={working} onClick={() => onChange(null)}>Undo</button>
         )}
       </Drafts>
-      <p role="status">{sending || message || waiting}</p>
+      <p role="status">{message || waiting}</p>
       {changed?.video && pictures.length > 1 && (
         <Help>
           Check that all the slides are here. What comes in on a click counts as one more slide. If
@@ -127,7 +126,7 @@ export default function SpecialSlidesField({ saved, savedVideo, changed, onChang
             <li key={i}>
               <Slide slide={{ picture }} />
               {changed?.video && i > 0 && (
-                <button type="button" disabled={busy} onClick={() => handleJoin(i)} aria-label={`Join slide ${i + 1} to the one before`}>
+                <button type="button" disabled={working} onClick={() => handleJoin(i)} aria-label={`Join slide ${i + 1} to the one before`}>
                   Join to the one before
                 </button>
               )}
