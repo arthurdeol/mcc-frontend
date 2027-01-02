@@ -27,7 +27,9 @@ export default function PresentButton({ source }) {
       sessionStorage.removeItem(POSITION); // from the first slide
       started = await startSlides(source);
     }
-    navigate(started === "screen" ? "/present/screen" : `/present?${source}`);
+    navigate(`/present?${source}`);
+    // Over it, so that closing the slides goes back to the control, where the pictures can be changed.
+    if (started === "screen") navigate("/present/screen");
   }
 
   return (

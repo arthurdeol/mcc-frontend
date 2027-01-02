@@ -94,7 +94,7 @@ export async function loadSongs(params) {
 
 /**
  * Between the control window and the projector window, both of this browser. The control
- * window sends what to show, and "close"; the projector sends "hello" (opened), "bye" and the keys
+ * window sends what to show (and its place in the songs), and "close"; the projector sends "hello" (opened), "bye" and the keys
  * pressed on it. Never null: without support in the browser, sends nothing.
  */
 export function openChannel(onMessage) {
