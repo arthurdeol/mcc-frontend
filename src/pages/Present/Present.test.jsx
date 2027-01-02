@@ -1,6 +1,7 @@
 import { render, screen, act, fireEvent, within } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, Routes, Route } from "react-router-dom";
 import api from "../../services/api";
+import { openChannel } from "../../services/presentation";
 import PresentButton from "../../components/PresentButton";
 import Present from ".";
 import Screen from "./Screen";
@@ -322,6 +323,43 @@ describe("starting and closing the slides", () => {
     await act(async () => { setFull(false); }); // Esc on the projector
     Date.now = now;
     expect(control.getByText("Slides closed")).toBeInTheDocument();
+  });
+
+  test("two screens: closing the slides goes back to the control, at the same slide", async () => {
+    screens(true);
+    window.history.replaceState({ idx: 0 }, "", "/song");
+    const view = render(
+      <BrowserRouter>
+        <Routes>
+          <Route path="/song" element={<PresentButton source="list=L1" />} />
+          <Route path="/present" element={<Present />} />
+          <Route path="/present/screen" element={<Screen />} />
+        </Routes>
+      </BrowserRouter>
+    );
+    await click(view, "Present");
+    expect(window.location.pathname).toBe("/present/screen");
+
+    // The control, in its own window, at the second slide.
+    const control = openChannel(() => {});
+    await act(async () => {
+      control.send({ type: "show", slide: null, standby: false, place: { source: "list=L1", position: 1 } });
+    });
+    const now = Date.now;
+    Date.now = () => now() + 5000;
+    await act(async () => {
+      control.send({ type: "close" });
+      await new Promise((done) => setTimeout(done, 50)); // jsdom goes back later
+    });
+    Date.now = now;
+    control.close();
+
+    expect(window.location.pathname + window.location.search).toBe("/present?list=L1");
+    expect(view.getByText("Slides closed")).toBeInTheDocument();
+    expect(view.getByRole("button", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
+    for (const name of ["Change slide background", "Change standby image", "Open slides"]) {
+      expect(view.getByRole("button", { name })).toBeEnabled();
+    }
   });
 
   test("one screen: one click shows the slide over everything, Esc shows the control", async () => {

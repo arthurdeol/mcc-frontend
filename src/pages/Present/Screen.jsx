@@ -4,6 +4,7 @@ import styled from "styled-components";
 import Slide, { preloadStandby, useImageUrl } from "../../components/Slide";
 import {
   NO_BACKGROUND,
+  POSITION,
   actionOfKey,
   isFullScreen,
   isProjectorWindow,
@@ -53,7 +54,11 @@ export default function Screen() {
       return undefined;
     }
     const opened = openChannel((message) => {
-      if (message.type === "show") setShown({ slide: message.slide, standby: message.standby });
+      if (message.type === "show") {
+        setShown({ slide: message.slide, standby: message.standby });
+        // This window is the control again when the slides close: from the same slide.
+        if (message.place) sessionStorage.setItem(POSITION, JSON.stringify(message.place));
+      }
       if (message.type === "background") setBackground(message.background);
       if (message.type === "close") close();
       if (message.type === "ping") opened.send({ type: "hello" });

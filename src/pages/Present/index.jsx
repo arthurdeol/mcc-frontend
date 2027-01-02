@@ -109,7 +109,7 @@ export default function Present() {
   // What the projector must be showing, for when it opens or is reloaded.
   const latest = useRef({});
   latest.current = {
-    show: { type: "show", slide: slideNow, standby },
+    show: { type: "show", slide: slideNow, standby, place: { source, position: at } },
     background: { type: "background", background },
     act,
   };
